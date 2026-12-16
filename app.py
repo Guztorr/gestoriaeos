@@ -12,35 +12,18 @@ import zipfile
 import os
 import random
 import sys
-import json
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "supersecretkey")
 
-USERS_FILE = "usuarios.json"
-DEFAULT_USER = {"admin": "1234"}
-
-if not os.path.exists(USERS_FILE):
-    with open(USERS_FILE, "w") as f:
-        json.dump(DEFAULT_USER, f)
-
-def load_users():
-    with open(USERS_FILE, "r") as f:
-        return json.load(f)
-
-def save_users(users):
-    with open(USERS_FILE, "w") as f:
-        json.dump(users, f)
+USERNAME = os.environ.get("APP_USER", "admin")
+PASSWORD = os.environ.get("APP_PASSWORD", "1234")
 
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
-        users = load_users()
-        username = request.form.get('username')
-        password = request.form.get('password')
-        if users.get(username) == password:
+        if request.form.get('username') == USERNAME and request.form.get('password') == PASSWORD:
             session['authenticated'] = True
-            session['username'] = username
             return redirect(url_for('index'))
         return render_template("login.html", error="Credenciales incorrectas")
     return render_template("login.html")
@@ -48,45 +31,7 @@ def login():
 @app.route('/logout', methods=['POST'])
 def logout():
     session.pop('authenticated', None)
-    session.pop('username', None)
     return redirect(url_for('login'))
-
-@app.route('/crear_usuario', methods=['POST'])
-def crear_usuario():
-    if session.get('username') != 'admin':
-        return "No autorizado", 403
-    nuevo_usuario = request.form.get('nuevo_usuario')
-    nueva_contraseña = request.form.get('nueva_contraseña')
-    users = load_users()
-    if nuevo_usuario in users:
-        return render_template(
-            "index.html",
-            username=session.get('username'),
-            mensaje_crear="El usuario ya existe"
-        )
-    users[nuevo_usuario] = nueva_contraseña
-    save_users(users)
-    return redirect(url_for('index'))
-
-@app.route('/eliminar_usuario', methods=['POST'])
-def eliminar_usuario():
-    if session.get('username') != 'admin':
-        return "No autorizado", 403
-    usuario_a_eliminar = request.form.get('usuario_a_eliminar')
-    users = load_users()
-    if usuario_a_eliminar in users and usuario_a_eliminar != 'admin':
-        del users[usuario_a_eliminar]
-        save_users(users)
-    return redirect(url_for('index'))
-
-@app.before_request
-def require_login():
-    if request.endpoint not in ('login', 'static') and not session.get('authenticated'):
-        return redirect(url_for('login'))
-
-@app.route('/')
-def index():
-    return render_template("index.html", username=session.get('username'))
 
 @app.before_request
 def require_login():
@@ -100,29 +45,49 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
 
+@app.route('/')
+def index():
+    return render_template("index.html")
+
 def convert_to_pageobject(page):
     if isinstance(page, dict):
         return PageObject(page.pdf, page.indirect_reference)
     return page
 
+import re
+
 def detectar_estado(texto):
     estados = [
         "AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
-        "CIUDAD DE MEXICO", "COAHUILA", "COLIMA", "DURANGO", "MEXICO", "GUANAJUATO",
-        "GUERRERO", "HIDALGO", "JALISCO", "MICHOACAN", "MORELOS", "NAYARIT", "NUEVO LEON",
-        "OAXACA", "PUEBLA", "QUERETARO", "QUINTANA ROO", "SAN LUIS POTOSI", "SINALOA",
-        "SONORA", "TABASCO", "TAMAULIPAS", "TLAXCALA", "VERACRUZ", "YUCATAN", "ZACATECAS"
+        "CIUDAD DE MEXICO", "COAHUILA", "COLIMA", "DURANGO", "MEXICO", "GUANAJUATO", "GUERRERO", "HIDALGO",
+        "JALISCO", "MICHOACAN", "MORELOS", "NAYARIT", "NUEVO LEON", "OAXACA", "PUEBLA", "QUERETARO",
+        "QUINTANA ROO", "SAN LUIS POTOSI", "SINALOA", "SONORA", "TABASCO", "TAMAULIPAS", "TLAXCALA",
+        "VERACRUZ", "YUCATAN", "ZACATECAS"
     ]
+    variantes = {
+        "MICHOACAN DE OCAMPO": "MICHOACAN",
+        "ESTADO DE MEXICO": "MEXICO",
+        "QUERETARO DE ARTEAGA": "QUERETARO",
+        "VERACRUZ DE IGNACIO DE LA LLAVE": "VERACRUZ",
+        "COAHUILA DE ZARAGOZA": "COAHUILA",
+        "DISTRITO FEDERAL": "CIUDAD DE MEXICO"
+    }
 
+    # Convertir a texto plano
     texto_region = texto.extract_text() if hasattr(texto, 'extract_text') else str(texto)
     texto_region = texto_region.upper()
 
-    for estado in estados:
-        if f"CODIGO CIVIL DEL ESTADO DE {estado}" in texto_region:
-            return estado
-        if f"DEL ESTADO DE {estado}" in texto_region:
-            return estado
+    # Buscar directamente después de ENTIDAD DE REGISTRO
+    m = re.search(r"ENTIDAD\s+DE\s+REGISTRO\s*[:\-]?\s*([A-Z\s]+)", texto_region)
+    if m:
+        encontrado = m.group(1).strip()
+        if encontrado in variantes:
+            return variantes[encontrado]
+        for estado in estados:
+            if estado in encontrado:
+                return estado
 
+    # Respaldo: buscar cualquier estado en el texto
     for estado in estados:
         if estado in texto_region:
             return estado
@@ -207,38 +172,27 @@ def generar_folio_pdf(mediabox):
     folio_num = ''.join(str(random.randint(0, 9)) for _ in range(8))
     packet = io.BytesIO()
     c = canvas.Canvas(packet, pagesize=(mediabox.width, mediabox.height))
-
-    margin_x = 1 * cm
+    margin_x = 0 * cm
     margin_y = 2.0 * cm
     block_width = 6 * cm
     y_start = mediabox.height - margin_y
-
-    # Texto "FOLIO"
-    c.setFont("Helvetica-Bold", 12)
-    c.setFillColorRGB(0, 0, 0)
+    c.setFont("Helvetica-Bold", 14)
+    c.setFillColorRGB(1, 0, 0)
     text_folio = "FOLIO"
-    text_folio_width = c.stringWidth(text_folio, "Helvetica-Bold", 12)
+    text_folio_width = c.stringWidth(text_folio, "Helvetica-Bold", 14)
     folio_x = margin_x + (block_width - text_folio_width) / 2
     c.drawString(folio_x, y_start, text_folio)
-
-    # Número de folio (más cerca del texto "FOLIO")
-    c.setFont("Helvetica", 13)
+    c.setFont("Helvetica", 16)
     c.setFillColorRGB(0, 0, 0)
-    folio_num_width = c.stringWidth(folio_num, "Helvetica", 13)
+    folio_num_width = c.stringWidth(folio_num, "Helvetica", 16)
     folio_num_x = margin_x + (block_width - folio_num_width) / 2
-    c.drawString(folio_num_x, y_start - 12, folio_num)
-
-    # Código de barras ajustado
-    bar_height = 12.5
-    bar_width = 1.2
-    barcode = code128.Code128(folio_num, barHeight=bar_height, barWidth=bar_width)
+    c.drawString(folio_num_x, y_start - 18, folio_num)
+    barcode = code128.Code128(folio_num, barHeight=25, barWidth=0.6)
     barcode_x = margin_x + (block_width - barcode.width) / 2
-    barcode_y = y_start - 12 - 30 + (25 - bar_height)
+    barcode_y = y_start - 18 - 30
     barcode.drawOn(c, barcode_x, barcode_y)
-
     c.save()
     packet.seek(0)
-
     overlay_pdf = PdfReader(packet)
     folio_page = overlay_pdf.pages[0]
     folio_page.mediabox = mediabox

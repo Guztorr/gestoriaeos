@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tabla de Actas y RFC</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    th { background-color: #f2f2f2; }
+    input[type="number"], input[type="text"] { width: 90%; padding: 5px; }
+    button { margin-top: 10px; margin-right: 10px; padding: 8px 12px; }
+    #resultado { margin-top: 15px; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+<h2>Registro de Actas y RFC</h2>
+
+<button onclick="agregarFila()">➕ Agregar fila</button>
+<button onclick="vaciarTabla()">🗑️ Vaciar tabla</button>
+<button onclick="generarPDF()">📄 Descargar PDF</button>
+<table id="tabla">
+  <thead>
+    <tr>
+      <th>Nombre</th>
+      <th>Actas</th>
+      <th>RFC</th>
+      <th>Costo Acta</th>
+      <th>Costo RFC</th>
+      <th>Total</th>
+      <th>Acción</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+  <tfoot>
+    <tr>
+      <th>Totales</th>
+      <th id="totalActas">0</th>
+      <th id="totalRFC">0</th>
+      <th colspan="2"></th>
+      <th id="totalGlobal">$0.00</th>
+      <th></th>
+    </tr>
+  </tfoot>
+</table>
+
+<div id="resultado"></div>
+
+<script>
+function agregarFila() {
+  const tbody = document.querySelector("#tabla tbody");
+  const fila = document.createElement("tr");
+
+  fila.innerHTML = `
+    <td><input type="text" class="nombre"></td>
+    <td><input type="number" class="actas" value="0" oninput="actualizarFila(this)"></td>
+    <td><input type="number" class="rfc" value="0" oninput="actualizarFila(this)"></td>
+    <td><input type="number" class="costo_acta" value="0" oninput="actualizarFila(this)"></td>
+    <td><input type="number" class="costo_rfc" value="0" oninput="actualizarFila(this)"></td>
+    <td class="total">$0</td>
+    <td><button onclick="eliminarFila(this)">🗑️</button></td>
+  `;
+  tbody.appendChild(fila);
+  actualizarFila(fila.querySelector(".actas"));
+}
+
+function actualizarFila(input) {
+  const row = input.closest("tr");
+
+  const actas = parseInt(row.querySelector(".actas").value) || 0;
+  const rfc = parseInt(row.querySelector(".rfc").value) || 0;
+  const costoActa = parseFloat(row.querySelector(".costo_acta").value) || 0;
+  const costoRFC = parseFloat(row.querySelector(".costo_rfc").value) || 0;
+
+  const total = (actas * costoActa) + (rfc * costoRFC);
+  row.querySelector(".total").textContent = "$" + total.toFixed(2);
+
+  document.getElementById("resultado").textContent =
+    `${actas} actas y ${rfc} RFC, total ${convertirADineroEmoji(`$${total.toFixed(2)}`)}`;
+
+  actualizarTotalesGenerales();
+}
+
+function actualizarTotalesGenerales() {
+  let totalActas = 0, totalRFC = 0, totalGlobal = 0;
+
+  document.querySelectorAll("#tabla tbody tr").forEach(row => {
+    const actas = parseInt(row.querySelector(".actas").value) || 0;
+    const rfc = parseInt(row.querySelector(".rfc").value) || 0;
+    const ca = parseFloat(row.querySelector(".costo_acta").value) || 0;
+    const cr = parseFloat(row.querySelector(".costo_rfc").value) || 0;
+
+    const total = (actas * ca) + (rfc * cr);
+    totalActas += actas;
+    totalRFC += rfc;
+    totalGlobal += total;
+  });
+
+  document.getElementById("totalActas").textContent = totalActas;
+  document.getElementById("totalRFC").textContent = totalRFC;
+  document.getElementById("totalGlobal").textContent = "$" + totalGlobal.toFixed(2);
+}
+
+function vaciarTabla() {
+  document.querySelector("#tabla tbody").innerHTML = "";
+  document.getElementById("resultado").textContent = "";
+  actualizarTotalesGenerales();
+}
+
+function generarPDF() {
+  const tabla = document.getElementById("tabla");
+  html2canvas(tabla).then(canvas => {
+    const imgData = canvas.toDataURL('image/png');
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+
+    const imgProps = doc.getImageProperties(imgData);
+    const pdfWidth = doc.internal.pageSize.getWidth();
+    const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+
+    doc.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
+    doc.save("tabla_actas.pdf");
+  });
+}
+
+function eliminarFila(btn) {
+  const row = btn.closest("tr");
+  row.remove();
+  document.getElementById("resultado").textContent = "";
+  actualizarTotalesGenerales();
+}
+
+function convertirADineroEmoji(cantidad) {
+  const mapa = {
+    '0': '0️⃣', '1': '1️⃣', '2': '2️⃣', '3': '3️⃣', '4': '4️⃣',
+    '5': '5️⃣', '6': '6️⃣', '7': '7️⃣', '8': '8️⃣', '9': '9️⃣',
+    '.': '.', '$': '💲'
+  };
+  return cantidad.toString().split('').map(c => mapa[c] || c).join('');
+}
+</script>
+
+</body>
+</html>
