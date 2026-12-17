@@ -1,3 +1,6 @@
 {
-  "admin": "scrypt:32768:8:1$uG3j7gSsD4PuqStm$32a3d24ffff8ef63a9c4bfaed61f963d2a73a47fdafeda058d8571f0c05125d14e3407f1fead7072914c66c3a09a8714b16e2d834522f7634db7292f76a45044"
+  "admin": {
+    "password": "scrypt:32768:8:1$uG3j7gSsD4PuqStm$32a3d24ffff8ef63a9c4bfaed61f963d2a73a47fdafeda058d8571f0c05125d14e3407f1fead7072914c66c3a09a8714b16e2d834522f7634db7292f76a45044",
+    "role": "admin"
+  }
 }

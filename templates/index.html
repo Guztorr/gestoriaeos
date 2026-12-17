@@ -80,13 +80,13 @@
                     <button type="button" class="nav-item-btn" data-tab="tab-historial" data-label="Historial">
                         <i class="fa-solid fa-clock-rotate-left"></i><span>Historial</span>
                     </button>
+                    {% if is_admin %}
                     <button type="button" class="nav-item-btn" data-tab="tab-clientes" data-label="Clientes">
                         <i class="fa-solid fa-address-book"></i><span>Clientes</span>
                     </button>
                     <button type="button" class="nav-item-btn" data-tab="tab-cortes" data-label="Cortes">
                         <i class="fa-solid fa-cash-register"></i><span>Cortes</span>
                     </button>
-                    {% if is_admin %}
                     <button type="button" class="nav-item-btn" data-tab="tab-admin" data-label="Usuarios">
                         <i class="fa-solid fa-users-gear"></i><span>Usuarios</span>
                     </button>
@@ -95,9 +95,14 @@
             </div>
 
             <div class="sidebar-footer">
-                <div class="user-pill">
-                    <i class="fa-solid fa-circle-user"></i>
-                    <span>{{ username or 'Usuario' }}</span>
+                <div class="user-pill" style="justify-content:space-between;">
+                    <span style="display:inline-flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        <i class="fa-solid fa-circle-user"></i>
+                        <span>{{ username or 'Usuario' }}</span>
+                    </span>
+                    <span class="badge {{ 'badge-ok' if is_admin else '' }}" style="font-size:0.68rem;padding:2px 7px;">
+                        {{ 'Admin' if is_admin else 'Empleado' }}
+                    </span>
                 </div>
                 <form action="{{ url_for('logout') }}" method="post">
                     <button type="submit" class="btn btn-logout btn-block btn-sm">
@@ -277,6 +282,7 @@
                     </div>
                 </div>
 
+                {% if is_admin %}
                 <!-- PANEL 3: CLIENTES (NOMBRE + SERVICIOS Y COSTOS) -->
                 <div class="tab-panel" id="tab-clientes">
                     <div class="admin-grid">
@@ -363,26 +369,41 @@
                     </div>
                 </div>
 
+                {% endif %}
+
                 <!-- PANEL 4: ADMINISTRACIÓN DE USUARIOS -->
                 {% if is_admin %}
                 <div class="tab-panel" id="tab-admin">
                     <div class="admin-grid">
                         <div class="section-card" style="margin-top: 0;">
-                            <h3 class="section-title">
+                            <h3 class="section-title" id="usr-form-title">
                                 <i class="fa-solid fa-user-plus"></i> Crear nuevo usuario
                             </h3>
-                            <form class="form-stack" action="{{ url_for('crear_usuario') }}" method="post">
+                            <form id="usuario-form" class="form-stack" action="{{ url_for('crear_usuario') }}" method="post">
+                                <input type="hidden" id="usr-original" name="usuario_original" value="">
                                 <div class="form-group">
-                                    <label for="nuevo_usuario">Usuario</label>
+                                    <label for="nuevo_usuario"><i class="fa-solid fa-user"></i> Usuario</label>
                                     <input type="text" id="nuevo_usuario" name="nuevo_usuario" placeholder="Ej. operador1" required>
                                 </div>
                                 <div class="form-group">
-                                    <label for="nueva_contraseña">Contraseña</label>
+                                    <label for="nueva_contraseña"><i class="fa-solid fa-lock"></i> Contraseña <span id="usr-pw-hint" style="font-weight:400;color:#94a3b8;font-size:0.78rem;"></span></label>
                                     <input type="password" id="nueva_contraseña" name="nueva_contraseña" placeholder="Contraseña segura" required>
                                 </div>
-                                <button type="submit" class="btn btn-primary btn-block">
-                                    <i class="fa-solid fa-check"></i> Guardar usuario
-                                </button>
+                                <div class="form-group">
+                                    <label for="usr-rol"><i class="fa-solid fa-shield-halved"></i> Rol / Permisos</label>
+                                    <select id="usr-rol" name="rol">
+                                        <option value="empleado">Empleado (Solo Procesar PDFs e Historial)</option>
+                                        <option value="admin">Administrador (Acceso total)</option>
+                                    </select>
+                                </div>
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <button type="submit" class="btn btn-primary" style="flex:1;" id="btn-guardar-usuario">
+                                        <i class="fa-solid fa-check"></i> <span>Guardar usuario</span>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" id="btn-cancelar-usuario" style="display:none;" onclick="cancelarEdicionUsuario()">
+                                        <i class="fa-solid fa-rotate-left"></i> Cancelar
+                                    </button>
+                                </div>
                             </form>
                         </div>
 
@@ -391,18 +412,27 @@
                                 <i class="fa-solid fa-users"></i> Usuarios registrados
                             </h3>
                             {% for u in users_list %}
-                            <div class="user-row">
-                                <span><i class="fa-solid fa-user"></i> {{ u }}</span>
-                                {% if u != 'admin' %}
-                                <form action="{{ url_for('eliminar_usuario') }}" method="post">
-                                    <input type="hidden" name="usuario_a_eliminar" value="{{ u }}">
-                                    <button type="submit" class="btn btn-logout btn-sm">
-                                        <i class="fa-solid fa-trash"></i>
+                            <div class="user-row" style="gap:8px;flex-wrap:wrap;">
+                                <span style="display:inline-flex;align-items:center;gap:8px;">
+                                    <i class="fa-solid {{ 'fa-user-shield' if u.role == 'admin' else 'fa-user' }}" style="color:{{ '#6ee7b7' if u.role == 'admin' else '#a5b4fc' }};"></i>
+                                    <strong>{{ u.username }}</strong>
+                                    <span class="badge {{ 'badge-ok' if u.role == 'admin' else '' }}">
+                                        {{ 'Administrador' if u.role == 'admin' else 'Empleado' }}
+                                    </span>
+                                </span>
+                                <span style="display:inline-flex;align-items:center;gap:6px;">
+                                    <button type="button" class="btn btn-secondary btn-sm" title="Editar usuario"
+                                        onclick="editarUsuario('{{ u.username | e }}', '{{ u.role | e }}')">
+                                        <i class="fa-solid fa-pen"></i>
                                     </button>
-                                </form>
-                                {% else %}
-                                <span class="badge badge-ok">Admin</span>
-                                {% endif %}
+                                    <form action="{{ url_for('eliminar_usuario') }}" method="post"
+                                        onsubmit="return confirm('¿Seguro que deseas eliminar al usuario {{ u.username | e }}?');">
+                                        <input type="hidden" name="usuario_a_eliminar" value="{{ u.username }}">
+                                        <button type="submit" class="btn btn-logout btn-sm" title="Eliminar usuario">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </span>
                             </div>
                             {% endfor %}
                         </div>
@@ -1111,6 +1141,61 @@
 
     agregarServicioAlClienteForm('', '');
     renderClientes();
+    function editarUsuario(username, role) {
+        const formUsr = document.getElementById('usuario-form');
+        const origInput = document.getElementById('usr-original');
+        const nameInput = document.getElementById('nuevo_usuario');
+        const pwInput = document.getElementById('nueva_contraseña');
+        const pwHint = document.getElementById('usr-pw-hint');
+        const rolSelect = document.getElementById('usr-rol');
+        const titleEl = document.getElementById('usr-form-title');
+        const btnSave = document.getElementById('btn-guardar-usuario');
+        const btnCancel = document.getElementById('btn-cancelar-usuario');
+        if (!formUsr || !nameInput || !pwInput || !rolSelect) return;
+
+        formUsr.action = "{{ url_for('editar_usuario') }}";
+        if (origInput) origInput.value = username;
+        nameInput.value = username;
+        pwInput.value = '';
+        pwInput.required = false;
+        pwInput.placeholder = 'Dejar vacío para conservar actual';
+        if (pwHint) pwHint.textContent = '(opcional)';
+        rolSelect.value = (role === 'admin') ? 'admin' : 'empleado';
+        if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-user-pen"></i> Editar usuario';
+        if (btnSave) btnSave.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Actualizar usuario</span>';
+        if (btnCancel) btnCancel.style.display = 'inline-flex';
+        nameInput.focus();
+    }
+    window.editarUsuario = editarUsuario;
+
+    function cancelarEdicionUsuario() {
+        const formUsr = document.getElementById('usuario-form');
+        const origInput = document.getElementById('usr-original');
+        const nameInput = document.getElementById('nuevo_usuario');
+        const pwInput = document.getElementById('nueva_contraseña');
+        const pwHint = document.getElementById('usr-pw-hint');
+        const rolSelect = document.getElementById('usr-rol');
+        const titleEl = document.getElementById('usr-form-title');
+        const btnSave = document.getElementById('btn-guardar-usuario');
+        const btnCancel = document.getElementById('btn-cancelar-usuario');
+        if (!formUsr) return;
+
+        formUsr.action = "{{ url_for('crear_usuario') }}";
+        if (origInput) origInput.value = '';
+        if (nameInput) nameInput.value = '';
+        if (pwInput) {
+            pwInput.value = '';
+            pwInput.required = true;
+            pwInput.placeholder = 'Contraseña segura';
+        }
+        if (pwHint) pwHint.textContent = '';
+        if (rolSelect) rolSelect.value = 'empleado';
+        if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-user-plus"></i> Crear nuevo usuario';
+        if (btnSave) btnSave.innerHTML = '<i class="fa-solid fa-check"></i> <span>Guardar usuario</span>';
+        if (btnCancel) btnCancel.style.display = 'none';
+    }
+    window.cancelarEdicionUsuario = cancelarEdicionUsuario;
+
     inicializarCortesPersistentes();
 })();
 </script>

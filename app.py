@@ -22,7 +22,7 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "gestoria-yazareth-secret-ke
 
 USERS_FILE = "usuarios.json"
 HISTORY_FILE = "historial.json"
-DEFAULT_USER = {"admin": generate_password_hash("1234")}
+DEFAULT_USER = {"admin": {"password": generate_password_hash("1234"), "role": "admin"}}
 
 ESTADOS_LISTA = [
     "AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
@@ -115,7 +115,21 @@ def load_users():
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
             users = json.load(f)
-            return users if isinstance(users, dict) else {}
+            if not isinstance(users, dict):
+                return {}
+            normalized = {}
+            for uname, val in users.items():
+                if isinstance(val, dict):
+                    role = (val.get("role") or ("admin" if uname == "admin" else "empleado")).strip().lower()
+                    if role not in ("admin", "empleado"):
+                        role = "empleado"
+                    normalized[uname] = {"password": str(val.get("password", "")), "role": role}
+                else:
+                    normalized[uname] = {
+                        "password": str(val),
+                        "role": "admin" if uname == "admin" else "empleado"
+                    }
+            return normalized
     except Exception:
         return {}
 
@@ -125,19 +139,35 @@ def save_users(users):
         json.dump(users, f, indent=2, ensure_ascii=False)
 
 
+def get_user_role(username):
+    users = load_users()
+    info = users.get(username)
+    if not info:
+        return "empleado"
+    return info.get("role", "empleado")
+
+
+def is_current_admin():
+    return session.get('role') == 'admin'
+
+
 def verify_user_password(username, password):
     users = load_users()
-    stored = users.get(username)
-    if stored is None:
-        return False
-    if is_password_hash(stored):
-        return check_password_hash(stored, password)
+    entry = users.get(username)
+    if not entry:
+        return False, None
+    stored_pw = entry.get("password", "")
+    role = entry.get("role", "empleado")
+    if is_password_hash(stored_pw):
+        if check_password_hash(stored_pw, password):
+            return True, role
+        return False, None
     # Compatibilidad con contraseñas en texto plano existentes: se migran a hash al iniciar sesión
-    if stored == password:
-        users[username] = generate_password_hash(password)
+    if stored_pw == password:
+        users[username]["password"] = generate_password_hash(password)
         save_users(users)
-        return True
-    return False
+        return True, role
+    return False, None
 
 
 def load_history():
@@ -396,9 +426,11 @@ def login():
     if request.method == 'POST':
         username = (request.form.get('username') or '').strip()
         password = request.form.get('password') or ''
-        if verify_user_password(username, password):
+        ok, role = verify_user_password(username, password)
+        if ok:
             session['authenticated'] = True
             session['username'] = username
+            session['role'] = role
             return redirect(url_for('index'))
         return render_template("login.html", error="Credenciales incorrectas")
     return render_template("login.html")
@@ -408,21 +440,29 @@ def login():
 def logout():
     session.pop('authenticated', None)
     session.pop('username', None)
+    session.pop('role', None)
     return redirect(url_for('login'))
 
 
 @app.route('/')
 def index():
     username = session.get('username')
-    is_admin = (username == 'admin')
-    users_list = sorted(list(load_users().keys())) if is_admin else []
+    role = session.get('role') or get_user_role(username)
+    session['role'] = role
+    is_admin = (role == 'admin')
+    users_data = load_users() if is_admin else {}
+    users_list = [
+        {"username": u, "role": info.get("role", "empleado")}
+        for u, info in sorted(users_data.items(), key=lambda x: (0 if x[1].get("role") == "admin" else 1, x[0].lower()))
+    ]
     history = load_history()[:30]
-    clients = load_clients()
-    services = load_services()
-    active_cortes = load_active_cortes()
+    clients = load_clients() if is_admin else []
+    services = load_services() if is_admin else []
+    active_cortes = load_active_cortes() if is_admin else []
     return render_template(
         "index.html",
         username=username,
+        user_role=role,
         is_admin=is_admin,
         users_list=users_list,
         estados_lista=ESTADOS_LISTA,
@@ -437,6 +477,8 @@ def index():
 
 @app.route('/api/cortes_actuales', methods=['GET', 'POST', 'DELETE'])
 def api_cortes_actuales():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
     if request.method == 'GET':
         return jsonify({"cortes": load_active_cortes()})
     if request.method == 'DELETE':
@@ -452,6 +494,8 @@ def api_cortes_actuales():
 
 @app.route('/api/clientes', methods=['GET', 'POST'])
 def api_clientes():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
     if request.method == 'GET':
         return jsonify({"clients": load_clients()})
     data = request.get_json(silent=True) or {}
@@ -502,6 +546,8 @@ def api_clientes():
 
 @app.route('/api/clientes/<client_id>', methods=['DELETE'])
 def api_eliminar_cliente(client_id):
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
     clients = [c for c in load_clients() if c.get('id') != client_id]
     save_clients(clients)
     return jsonify({"clients": clients})
@@ -509,6 +555,8 @@ def api_eliminar_cliente(client_id):
 
 @app.route('/api/servicios', methods=['GET', 'POST'])
 def api_servicios():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
     if request.method == 'GET':
         return jsonify({"services": load_services()})
     data = request.get_json(silent=True) or {}
@@ -543,6 +591,8 @@ def api_servicios():
 
 @app.route('/api/servicios/<service_id>', methods=['DELETE'])
 def api_eliminar_servicio(service_id):
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
     services = [s for s in load_services() if s.get('id') != service_id]
     save_services(services)
     return jsonify({"services": services})
@@ -550,10 +600,13 @@ def api_eliminar_servicio(service_id):
 
 @app.route('/crear_usuario', methods=['POST'])
 def crear_usuario():
-    if session.get('username') != 'admin':
+    if not is_current_admin():
         return "No autorizado", 403
     nuevo_usuario = (request.form.get('nuevo_usuario') or '').strip()
     nueva_contrasena = (request.form.get('nueva_contraseña') or '').strip()
+    rol = (request.form.get('rol') or 'empleado').strip().lower()
+    if rol not in ('admin', 'empleado'):
+        rol = 'empleado'
     if not nuevo_usuario or not nueva_contrasena:
         return redirect(url_for('index', msg='Debes ingresar usuario y contraseña.', tipo_msg='error'))
 
@@ -561,22 +614,65 @@ def crear_usuario():
     if nuevo_usuario in users:
         return redirect(url_for('index', msg=f'El usuario "{nuevo_usuario}" ya existe.', tipo_msg='error'))
 
-    users[nuevo_usuario] = generate_password_hash(nueva_contrasena)
+    users[nuevo_usuario] = {
+        "password": generate_password_hash(nueva_contrasena),
+        "role": rol
+    }
     save_users(users)
-    return redirect(url_for('index', msg=f'Usuario "{nuevo_usuario}" creado correctamente.', tipo_msg='success'))
+    rol_label = 'Administrador' if rol == 'admin' else 'Empleado'
+    return redirect(url_for('index', msg=f'Usuario "{nuevo_usuario}" ({rol_label}) creado correctamente.', tipo_msg='success'))
+
+
+@app.route('/editar_usuario', methods=['POST'])
+def editar_usuario():
+    if not is_current_admin():
+        return "No autorizado", 403
+    usuario_original = (request.form.get('usuario_original') or '').strip()
+    nuevo_usuario = (request.form.get('nuevo_usuario') or '').strip()
+    nueva_contrasena = (request.form.get('nueva_contraseña') or '').strip()
+    nuevo_rol = (request.form.get('rol') or 'empleado').strip().lower()
+    if nuevo_rol not in ('admin', 'empleado'):
+        nuevo_rol = 'empleado'
+
+    users = load_users()
+    if usuario_original not in users:
+        return redirect(url_for('index', msg='Usuario no encontrado.', tipo_msg='error'))
+    if not nuevo_usuario:
+        return redirect(url_for('index', msg='El nombre de usuario no puede estar vacío.', tipo_msg='error'))
+    if nuevo_usuario != usuario_original and nuevo_usuario in users:
+        return redirect(url_for('index', msg=f'El usuario "{nuevo_usuario}" ya existe.', tipo_msg='error'))
+
+    entry = users.pop(usuario_original)
+    if nueva_contrasena:
+        entry['password'] = generate_password_hash(nueva_contrasena)
+    entry['role'] = nuevo_rol
+    users[nuevo_usuario] = entry
+    save_users(users)
+
+    # Si se editó el usuario actualmente conectado, actualizar la sesión
+    if session.get('username') == usuario_original:
+        session['username'] = nuevo_usuario
+        session['role'] = nuevo_rol
+
+    return redirect(url_for('index', msg=f'Usuario "{nuevo_usuario}" actualizado correctamente.', tipo_msg='success'))
 
 
 @app.route('/eliminar_usuario', methods=['POST'])
 def eliminar_usuario():
-    if session.get('username') != 'admin':
+    if not is_current_admin():
         return "No autorizado", 403
     usuario_a_eliminar = (request.form.get('usuario_a_eliminar') or '').strip()
     users = load_users()
-    if usuario_a_eliminar in users and usuario_a_eliminar != 'admin':
+    if usuario_a_eliminar in users:
         del users[usuario_a_eliminar]
         save_users(users)
+        if session.get('username') == usuario_a_eliminar:
+            session.pop('authenticated', None)
+            session.pop('username', None)
+            session.pop('role', None)
+            return redirect(url_for('login'))
         return redirect(url_for('index', msg=f'Usuario "{usuario_a_eliminar}" eliminado.', tipo_msg='success'))
-    return redirect(url_for('index', msg='No se puede eliminar ese usuario.', tipo_msg='error'))
+    return redirect(url_for('index', msg='No se encontró el usuario.', tipo_msg='error'))
 
 
 @app.route('/api/historial', methods=['GET'])
