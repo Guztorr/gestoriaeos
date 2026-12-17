@@ -1,11 +1,10 @@
-from flask import Flask, request, send_file, render_template, redirect, url_for, session, Response
+from flask import Flask, request, send_file, render_template, redirect, url_for, session, jsonify
 from pypdf import PdfReader, PdfWriter, PageObject
 from reportlab.pdfgen import canvas
 from reportlab.graphics.barcode import code128
 from reportlab.lib.units import cm
-from reportlab.lib.pagesizes import letter
 from reportlab.lib.utils import ImageReader
-from PIL import Image
+from werkzeug.security import generate_password_hash, check_password_hash
 import qrcode
 import io
 import zipfile
@@ -13,85 +12,150 @@ import os
 import random
 import sys
 import json
+import re
+import base64
+import unicodedata
+from datetime import datetime
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "supersecretkey")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "gestoria-yazareth-secret-key-2026")
 
 USERS_FILE = "usuarios.json"
-DEFAULT_USER = {"admin": "1234"}
+HISTORY_FILE = "historial.json"
+DEFAULT_USER = {"admin": generate_password_hash("1234")}
+
+ESTADOS_LISTA = [
+    "AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
+    "CIUDAD DE MEXICO", "COAHUILA", "COLIMA", "DURANGO", "EXTRANJERO", "GUANAJUATO", "GUERRERO",
+    "HIDALGO", "JALISCO", "MEXICO", "MICHOACAN", "MORELOS", "NAYARIT", "NUEVO LEON", "OAXACA",
+    "PUEBLA", "QUERETARO", "QUINTANA ROO", "SAN LUIS POTOSI", "SINALOA", "SONORA", "TABASCO",
+    "TAMAULIPAS", "TLAXCALA", "VERACRUZ", "YUCATAN", "ZACATECAS"
+]
 
 if not os.path.exists(USERS_FILE):
-    with open(USERS_FILE, "w") as f:
-        json.dump(DEFAULT_USER, f)
+    with open(USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(DEFAULT_USER, f, indent=2)
+
+CLIENTS_FILE = "clientes.json"
+SERVICES_FILE = "servicios.json"
+DEFAULT_SERVICES = [
+    {"id": "srv-acta", "nombre": "Acta", "costo": 15.0},
+    {"id": "srv-rfc", "nombre": "RFC", "costo": 110.0},
+    {"id": "srv-curp", "nombre": "CURP", "costo": 15.0},
+]
+
+if not os.path.exists(CLIENTS_FILE):
+    with open(CLIENTS_FILE, "w", encoding="utf-8") as f:
+        json.dump([], f, indent=2, ensure_ascii=False)
+
+if not os.path.exists(SERVICES_FILE):
+    with open(SERVICES_FILE, "w", encoding="utf-8") as f:
+        json.dump(DEFAULT_SERVICES, f, indent=2, ensure_ascii=False)
+
+
+def load_clients():
+    try:
+        with open(CLIENTS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_clients(clients):
+    with open(CLIENTS_FILE, "w", encoding="utf-8") as f:
+        json.dump(clients, f, indent=2, ensure_ascii=False)
+
+
+def load_services():
+    try:
+        with open(SERVICES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else list(DEFAULT_SERVICES)
+    except Exception:
+        return list(DEFAULT_SERVICES)
+
+
+def save_services(services):
+    with open(SERVICES_FILE, "w", encoding="utf-8") as f:
+        json.dump(services, f, indent=2, ensure_ascii=False)
+
+CORTES_FILE = "cortes_actuales.json"
+
+if not os.path.exists(CORTES_FILE):
+    with open(CORTES_FILE, "w", encoding="utf-8") as f:
+        json.dump([], f, indent=2, ensure_ascii=False)
+
+
+def load_active_cortes():
+    try:
+        with open(CORTES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_active_cortes(cortes):
+    with open(CORTES_FILE, "w", encoding="utf-8") as f:
+        json.dump(cortes, f, indent=2, ensure_ascii=False)
+
+if not os.path.exists(HISTORY_FILE):
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump([], f, indent=2)
+
+
+def is_password_hash(value):
+    if not isinstance(value, str):
+        return False
+    return value.startswith("pbkdf2:") or value.startswith("scrypt:") or value.startswith("argon2:")
+
 
 def load_users():
-    with open(USERS_FILE, "r") as f:
-        return json.load(f)
+    try:
+        with open(USERS_FILE, "r", encoding="utf-8") as f:
+            users = json.load(f)
+            return users if isinstance(users, dict) else {}
+    except Exception:
+        return {}
+
 
 def save_users(users):
-    with open(USERS_FILE, "w") as f:
-        json.dump(users, f)
+    with open(USERS_FILE, "w", encoding="utf-8") as f:
+        json.dump(users, f, indent=2, ensure_ascii=False)
 
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method == 'POST':
-        users = load_users()
-        username = request.form.get('username')
-        password = request.form.get('password')
-        if users.get(username) == password:
-            session['authenticated'] = True
-            session['username'] = username
-            return redirect(url_for('index'))
-        return render_template("login.html", error="Credenciales incorrectas")
-    return render_template("login.html")
 
-@app.route('/logout', methods=['POST'])
-def logout():
-    session.pop('authenticated', None)
-    session.pop('username', None)
-    return redirect(url_for('login'))
-
-@app.route('/crear_usuario', methods=['POST'])
-def crear_usuario():
-    if session.get('username') != 'admin':
-        return "No autorizado", 403
-    nuevo_usuario = request.form.get('nuevo_usuario')
-    nueva_contraseña = request.form.get('nueva_contraseña')
+def verify_user_password(username, password):
     users = load_users()
-    if nuevo_usuario in users:
-        return render_template(
-            "index.html",
-            username=session.get('username'),
-            mensaje_crear="El usuario ya existe"
-        )
-    users[nuevo_usuario] = nueva_contraseña
-    save_users(users)
-    return redirect(url_for('index'))
-
-@app.route('/eliminar_usuario', methods=['POST'])
-def eliminar_usuario():
-    if session.get('username') != 'admin':
-        return "No autorizado", 403
-    usuario_a_eliminar = request.form.get('usuario_a_eliminar')
-    users = load_users()
-    if usuario_a_eliminar in users and usuario_a_eliminar != 'admin':
-        del users[usuario_a_eliminar]
+    stored = users.get(username)
+    if stored is None:
+        return False
+    if is_password_hash(stored):
+        return check_password_hash(stored, password)
+    # Compatibilidad con contraseñas en texto plano existentes: se migran a hash al iniciar sesión
+    if stored == password:
+        users[username] = generate_password_hash(password)
         save_users(users)
-    return redirect(url_for('index'))
+        return True
+    return False
 
-@app.before_request
-def require_login():
-    if request.endpoint not in ('login', 'static') and not session.get('authenticated'):
-        return redirect(url_for('login'))
 
-@app.route('/')
-def index():
-    return render_template("index.html", username=session.get('username'))
+def load_history():
+    try:
+        with open(HISTORY_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
 
-@app.before_request
-def require_login():
-    if request.endpoint not in ('login', 'static') and not session.get('authenticated'):
-        return redirect(url_for('login'))
+
+def append_history(entry):
+    history = load_history()
+    history.insert(0, entry)
+    history = history[:100]
+    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+        json.dump(history, f, indent=2, ensure_ascii=False)
+
 
 def resource_path(relative_path):
     if hasattr(sys, '_MEIPASS'):
@@ -100,21 +164,53 @@ def resource_path(relative_path):
         base_path = os.path.abspath(".")
     return os.path.join(base_path, relative_path)
 
+
 def convert_to_pageobject(page):
     if isinstance(page, dict):
         return PageObject(page.pdf, page.indirect_reference)
     return page
 
-import re
+
+def _normalizar_texto_plano(texto):
+    plano = unicodedata.normalize("NFD", (texto or "").lower())
+    plano = plano.encode("ascii", "ignore").decode("utf-8")
+    return re.sub(r'\s+', ' ', plano).strip()
+
+
+def _seccion_superior_acta(texto):
+    if not texto:
+        return ""
+    for marcador in ["Anotaciones Marginales", "anotaciones marginales", "Certificación", "certificacion"]:
+        idx = texto.find(marcador)
+        if idx != -1:
+            return texto[:idx]
+    return texto
+
+
+def _extraer_curp_limpia(texto):
+    if not texto:
+        return None
+    superior = _seccion_superior_acta(texto)
+    limpio = unicodedata.normalize("NFD", superior.upper())
+    limpio = limpio.encode("ascii", "ignore").decode("utf-8")
+    sin_espacios = re.sub(r'[^A-Z0-9]', '', limpio)
+    m = re.search(r'[A-Z]{4}\d{6}[HM][A-Z]{5}[A-Z0-9]\d', sin_espacios)
+    if m:
+        return m.group(0)
+    return None
+
+
+def extraer_cadena_digital(texto):
+    if not texto:
+        return None
+    candidatos = re.findall(r'(?<!\d)\d{20}(?!\d)', texto)
+    if candidatos:
+        return candidatos[-1]
+    candidatos_18_22 = re.findall(r'(?<!\d)\d{18,22}(?!\d)', texto)
+    return candidatos_18_22[-1] if candidatos_18_22 else None
+
 
 def detectar_estado(texto):
-    estados = [
-        "AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
-        "CIUDAD DE MEXICO", "COAHUILA", "COLIMA", "DURANGO", "MEXICO", "GUANAJUATO", "GUERRERO", "HIDALGO",
-        "JALISCO", "MICHOACAN", "MORELOS", "NAYARIT", "NUEVO LEON", "OAXACA", "PUEBLA", "QUERETARO",
-        "QUINTANA ROO", "SAN LUIS POTOSI", "SINALOA", "SONORA", "TABASCO", "TAMAULIPAS", "TLAXCALA",
-        "VERACRUZ", "YUCATAN", "ZACATECAS"
-    ]
     variantes = {
         "MICHOACAN DE OCAMPO": "MICHOACAN",
         "ESTADO DE MEXICO": "MEXICO",
@@ -124,60 +220,95 @@ def detectar_estado(texto):
         "DISTRITO FEDERAL": "CIUDAD DE MEXICO"
     }
 
-    # Convertir a texto plano
     texto_region = texto.extract_text() if hasattr(texto, 'extract_text') else str(texto)
     texto_region = texto_region.upper()
 
-    # Buscar directamente después de ENTIDAD DE REGISTRO
     m = re.search(r"ENTIDAD\s+DE\s+REGISTRO\s*[:\-]?\s*([A-Z\s]+)", texto_region)
     if m:
         encontrado = m.group(1).strip()
         if encontrado in variantes:
             return variantes[encontrado]
-        for estado in estados:
+        for estado in ESTADOS_LISTA:
             if estado in encontrado:
                 return estado
 
-    # Respaldo: buscar cualquier estado en el texto
-    for estado in estados:
+    for estado in ESTADOS_LISTA:
         if estado in texto_region:
             return estado
 
     return None
 
+
 def detectar_tipo_documento(texto):
-    texto = texto.lower()
-    if any(p in texto for p in ['defunción', 'falleció', 'muerto']):
+    superior = _seccion_superior_acta(texto)
+    plano = _normalizar_texto_plano(superior)
+
+    if "acta de divorcio" in plano:
+        return 'divorcio'
+    if "acta de matrimonio" in plano:
+        return 'matrimonio'
+    if "acta de defuncion" in plano:
         return 'defuncion'
+    if "acta de nacimiento" in plano:
+        return 'nacimiento'
+
+    if re.search(r'\bdivorcio\b', plano):
+        return 'divorcio'
+    if re.search(r'\bmatrimonio\b', plano):
+        return 'matrimonio'
+    if re.search(r'\bdefuncion\b|\bfallecio\b', plano):
+        return 'defuncion'
+    if re.search(r'\bnacimiento\b', plano):
+        return 'nacimiento'
+
     return 'nacimiento'
 
+
+def obtener_abreviatura_acta(tipo_doc):
+    abreviaturas = {
+        'nacimiento': 'NAC',
+        'matrimonio': 'MAT',
+        'defuncion': 'DEF',
+        'divorcio': 'DIV',
+    }
+    return abreviaturas.get(tipo_doc, 'ACT')
+
+
+def construir_nombre_descarga(nombre_original, texto_pdf, tipo_doc):
+    abreviatura = obtener_abreviatura_acta(tipo_doc)
+
+    # 1) Si el PDF trae CURP, usar la CURP + diminutivo del tipo de acta
+    curp_detectada = _extraer_curp_limpia(texto_pdf)
+    if curp_detectada:
+        return f"{curp_detectada}-{abreviatura}.pdf", curp_detectada
+
+    # 2) Si el PDF no trae CURP, usar la cadena digital + diminutivo del tipo de acta
+    cadena = extraer_cadena_digital(texto_pdf)
+    if cadena:
+        return f"{cadena}-{abreviatura}.pdf", None
+
+    # 3) Respaldo con nombre original del archivo
+    base_sin_ext = os.path.splitext(nombre_original or "acta")[0].strip()
+    base_limpia = re.sub(r'[^A-Za-z0-9_-]+', '_', base_sin_ext).strip('_') or "ACTA"
+    return f"{base_limpia}-{abreviatura}.pdf", None
+
+
 def extraer_curp(texto):
-    import re
-    import unicodedata
+    curp_estricta = _extraer_curp_limpia(texto)
+    if curp_estricta:
+        return curp_estricta
 
-    # Limpieza del texto
-    texto = texto.replace("\n", "").replace("\r", "").replace("\t", "").replace(" ", "").upper()
-    texto = unicodedata.normalize("NFD", texto)
-    texto = texto.encode("ascii", "ignore").decode("utf-8")
-
-    print(f"[DEPURAR] Texto limpio para CURP: {texto[:300]}")
-
-    # Regex relajada: busca secuencias CURP-like sin validar a fondo estructura oficial
-    match = re.search(r'[A-Z]{4}\d{6}[A-Z0-9]{8}', texto)
-    if match:
-        curp_detectada = match.group(0)
-        print(f"[DEPURAR] CURP flexible detectada (no validada): {curp_detectada}")
-        return curp_detectada
-
-    print("[DEPURAR] CURP no detectada.")
-    return None
+    texto_limpio = (texto or "").replace("\n", "").replace("\r", "").replace("\t", "").replace(" ", "").upper()
+    texto_limpio = unicodedata.normalize("NFD", texto_limpio).encode("ascii", "ignore").decode("utf-8")
+    match = re.search(r'[A-Z]{4}\d{6}[A-Z0-9]{8}', texto_limpio)
+    return match.group(0) if match else None
 
 
 def generar_qr_con_texto(curp, mediabox):
     qr_size = 3 * cm
     margin_left = 0.5 * cm
     margin_top = 0.5 * cm
-    margin_text = 0.1 * cm  # espacio entre QR y texto
+    margin_text = 0.1 * cm
 
     qr_img = qrcode.make(curp)
     buffer = io.BytesIO()
@@ -191,13 +322,11 @@ def generar_qr_con_texto(curp, mediabox):
     x = margin_left
     y = mediabox.height - qr_size - margin_top
 
-    # Dibuja el QR
     c.drawImage(img, x, y, width=qr_size, height=qr_size, mask='auto')
 
-    # Calcula tamaño máximo de fuente para que el texto quepa dentro de qr_size
     max_width = qr_size
     font_name = "Helvetica"
-    font_size = 20  # punto inicial para iterar
+    font_size = 20
 
     while True:
         text_width = c.stringWidth(curp, font_name, font_size)
@@ -205,10 +334,8 @@ def generar_qr_con_texto(curp, mediabox):
             break
         font_size -= 0.5
 
-    # Posiciona el texto debajo del QR, alineado a la izquierda del QR
     text_x = x
     text_y = y - font_size - margin_text
-
     c.setFont(font_name, font_size)
     c.drawString(text_x, text_y, curp)
 
@@ -229,7 +356,6 @@ def generar_folio_pdf(mediabox):
     block_width = 6 * cm
     y_start = mediabox.height - margin_y
 
-    # Texto "FOLIO"
     c.setFont("Helvetica-Bold", 12)
     c.setFillColorRGB(0, 0, 0)
     text_folio = "FOLIO"
@@ -237,14 +363,12 @@ def generar_folio_pdf(mediabox):
     folio_x = margin_x + (block_width - text_folio_width) / 2
     c.drawString(folio_x, y_start, text_folio)
 
-    # Número de folio (más cerca del texto "FOLIO")
     c.setFont("Helvetica", 13)
     c.setFillColorRGB(0, 0, 0)
     folio_num_width = c.stringWidth(folio_num, "Helvetica", 13)
     folio_num_x = margin_x + (block_width - folio_num_width) / 2
     c.drawString(folio_num_x, y_start - 12, folio_num)
 
-    # Código de barras ajustado
     bar_height = 12.5
     bar_width = 1.2
     barcode = code128.Code128(folio_num, barHeight=bar_height, barWidth=bar_width)
@@ -258,28 +382,284 @@ def generar_folio_pdf(mediabox):
     overlay_pdf = PdfReader(packet)
     folio_page = overlay_pdf.pages[0]
     folio_page.mediabox = mediabox
-    return folio_page
+    return folio_page, folio_num
+
+
+@app.before_request
+def require_login():
+    if request.endpoint not in ('login', 'static') and not session.get('authenticated'):
+        return redirect(url_for('login'))
+
+
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    if request.method == 'POST':
+        username = (request.form.get('username') or '').strip()
+        password = request.form.get('password') or ''
+        if verify_user_password(username, password):
+            session['authenticated'] = True
+            session['username'] = username
+            return redirect(url_for('index'))
+        return render_template("login.html", error="Credenciales incorrectas")
+    return render_template("login.html")
+
+
+@app.route('/logout', methods=['POST'])
+def logout():
+    session.pop('authenticated', None)
+    session.pop('username', None)
+    return redirect(url_for('login'))
+
+
+@app.route('/')
+def index():
+    username = session.get('username')
+    is_admin = (username == 'admin')
+    users_list = sorted(list(load_users().keys())) if is_admin else []
+    history = load_history()[:30]
+    clients = load_clients()
+    services = load_services()
+    active_cortes = load_active_cortes()
+    return render_template(
+        "index.html",
+        username=username,
+        is_admin=is_admin,
+        users_list=users_list,
+        estados_lista=ESTADOS_LISTA,
+        history=history,
+        clients=clients,
+        services=services,
+        active_cortes=active_cortes,
+        mensaje_admin=request.args.get('msg'),
+        tipo_msg=request.args.get('tipo_msg', 'info')
+    )
+
+
+@app.route('/api/cortes_actuales', methods=['GET', 'POST', 'DELETE'])
+def api_cortes_actuales():
+    if request.method == 'GET':
+        return jsonify({"cortes": load_active_cortes()})
+    if request.method == 'DELETE':
+        save_active_cortes([])
+        return jsonify({"cortes": []})
+    data = request.get_json(silent=True) or {}
+    cortes = data.get('cortes')
+    if not isinstance(cortes, list):
+        return jsonify({"error": "Formato inválido"}), 400
+    save_active_cortes(cortes)
+    return jsonify({"cortes": cortes})
+
+
+@app.route('/api/clientes', methods=['GET', 'POST'])
+def api_clientes():
+    if request.method == 'GET':
+        return jsonify({"clients": load_clients()})
+    data = request.get_json(silent=True) or {}
+    nombre = (data.get('nombre') or '').strip()
+    if not nombre:
+        return jsonify({"error": "El nombre del cliente es obligatorio."}), 400
+
+    raw_servicios = data.get('servicios')
+    servicios_limpios = []
+    if isinstance(raw_servicios, list):
+        for item in raw_servicios:
+            if not isinstance(item, dict):
+                continue
+            srv_nombre = (item.get('nombre') or '').strip()
+            try:
+                srv_costo = float(item.get('costo', 0))
+            except (TypeError, ValueError):
+                srv_costo = 0.0
+            if srv_nombre:
+                servicios_limpios.append({
+                    "nombre": srv_nombre,
+                    "costo": round(max(0.0, srv_costo), 2)
+                })
+
+    clients = load_clients()
+    cli_id = (data.get('id') or '').strip()
+    actualizado = False
+    if cli_id:
+        for c in clients:
+            if c.get('id') == cli_id:
+                c['nombre'] = nombre
+                c['servicios'] = servicios_limpios
+                actualizado = True
+                break
+
+    if not actualizado:
+        nuevo = {
+            "id": f"cli-{random.randint(100000, 999999)}",
+            "nombre": nombre,
+            "servicios": servicios_limpios,
+            "creado": datetime.now().strftime("%d/%m/%Y %H:%M")
+        }
+        clients.insert(0, nuevo)
+
+    save_clients(clients)
+    return jsonify({"clients": clients}), 201
+
+
+@app.route('/api/clientes/<client_id>', methods=['DELETE'])
+def api_eliminar_cliente(client_id):
+    clients = [c for c in load_clients() if c.get('id') != client_id]
+    save_clients(clients)
+    return jsonify({"clients": clients})
+
+
+@app.route('/api/servicios', methods=['GET', 'POST'])
+def api_servicios():
+    if request.method == 'GET':
+        return jsonify({"services": load_services()})
+    data = request.get_json(silent=True) or {}
+    nombre = (data.get('nombre') or '').strip()
+    try:
+        costo = float(data.get('costo', 0))
+    except (TypeError, ValueError):
+        costo = 0.0
+    if not nombre:
+        return jsonify({"error": "El nombre del servicio es obligatorio."}), 400
+    if costo < 0:
+        return jsonify({"error": "El costo no puede ser negativo."}), 400
+    services = load_services()
+    srv_id = (data.get('id') or '').strip()
+    actualizado = False
+    if srv_id:
+        for s in services:
+            if s.get('id') == srv_id:
+                s['nombre'] = nombre
+                s['costo'] = round(costo, 2)
+                actualizado = True
+                break
+    if not actualizado:
+        services.append({
+            "id": f"srv-{random.randint(100000, 999999)}",
+            "nombre": nombre,
+            "costo": round(costo, 2)
+        })
+    save_services(services)
+    return jsonify({"services": services}), 201
+
+
+@app.route('/api/servicios/<service_id>', methods=['DELETE'])
+def api_eliminar_servicio(service_id):
+    services = [s for s in load_services() if s.get('id') != service_id]
+    save_services(services)
+    return jsonify({"services": services})
+
+
+@app.route('/crear_usuario', methods=['POST'])
+def crear_usuario():
+    if session.get('username') != 'admin':
+        return "No autorizado", 403
+    nuevo_usuario = (request.form.get('nuevo_usuario') or '').strip()
+    nueva_contrasena = (request.form.get('nueva_contraseña') or '').strip()
+    if not nuevo_usuario or not nueva_contrasena:
+        return redirect(url_for('index', msg='Debes ingresar usuario y contraseña.', tipo_msg='error'))
+
+    users = load_users()
+    if nuevo_usuario in users:
+        return redirect(url_for('index', msg=f'El usuario "{nuevo_usuario}" ya existe.', tipo_msg='error'))
+
+    users[nuevo_usuario] = generate_password_hash(nueva_contrasena)
+    save_users(users)
+    return redirect(url_for('index', msg=f'Usuario "{nuevo_usuario}" creado correctamente.', tipo_msg='success'))
+
+
+@app.route('/eliminar_usuario', methods=['POST'])
+def eliminar_usuario():
+    if session.get('username') != 'admin':
+        return "No autorizado", 403
+    usuario_a_eliminar = (request.form.get('usuario_a_eliminar') or '').strip()
+    users = load_users()
+    if usuario_a_eliminar in users and usuario_a_eliminar != 'admin':
+        del users[usuario_a_eliminar]
+        save_users(users)
+        return redirect(url_for('index', msg=f'Usuario "{usuario_a_eliminar}" eliminado.', tipo_msg='success'))
+    return redirect(url_for('index', msg='No se puede eliminar ese usuario.', tipo_msg='error'))
+
+
+@app.route('/api/historial', methods=['GET'])
+def api_historial():
+    return jsonify({"history": load_history()[:30]})
+
 
 @app.route('/merge_pdfs', methods=['POST'])
 def merge_pdfs():
     original_files = request.files.getlist('original_pdfs')
     agregar_reverso = request.form.get('reverso', 'no').lower() == 'si'
     agregar_folio = request.form.get('folio', 'no').lower() == 'si'
+    tipo_manual = (request.form.get('tipo_manual') or 'auto').strip().lower()
+    estado_manual = (request.form.get('estado_manual') or 'auto').strip().upper()
+
     if len(original_files) > 20:
         return "No puedes subir más de 20 archivos.", 400
+
     processed_files = []
-    mensajes = []
+    detalles = []
+    usuario_actual = session.get('username', 'sistema')
+
     for original_file in original_files:
-        original_pdf_reader = PdfReader(original_file)
-        writer = PdfWriter()
+        if not original_file or not original_file.filename:
+            continue
+
+        try:
+            original_pdf_reader = PdfReader(original_file)
+        except Exception as exc:
+            detalles.append({
+                "original": original_file.filename,
+                "filename": original_file.filename,
+                "tipo": "ERROR",
+                "estado": None,
+                "curp": None,
+                "cadena": None,
+                "folio": None,
+                "warnings": [f"No se pudo leer el PDF: {exc}"],
+                "ok": False
+            })
+            continue
+
         if not original_pdf_reader.pages:
             continue
+
+        writer = PdfWriter()
         first_page = convert_to_pageobject(original_pdf_reader.pages[0])
         texto_pagina = first_page.extract_text() or ""
-        tipo_doc = detectar_tipo_documento(texto_pagina)
-        estado_detectado = detectar_estado(first_page) if agregar_reverso else None
-        curp = extraer_curp(texto_pagina)
-        marco_file = 'pdfs/MARCO DEFUNCION ORIGINAL.pdf' if tipo_doc == 'defuncion' else 'pdfs/MARCO NACIMIENTO ORIGINAL.pdf'
+        warnings = []
+
+        if len(texto_pagina.strip()) < 20:
+            warnings.append("El PDF parece escaneado o sin texto seleccionable; se recomienda usar selector manual.")
+
+        if tipo_manual in ('nacimiento', 'matrimonio', 'defuncion', 'divorcio'):
+            tipo_doc = tipo_manual
+        else:
+            tipo_doc = detectar_tipo_documento(texto_pagina)
+
+        estado_detectado = None
+        if agregar_reverso:
+            if estado_manual != 'AUTO' and estado_manual in ESTADOS_LISTA:
+                estado_detectado = estado_manual
+            else:
+                estado_detectado = detectar_estado(first_page)
+
+        curp_estricta = _extraer_curp_limpia(texto_pagina)
+        curp_qr = curp_estricta or extraer_curp(texto_pagina)
+        cadena_digital = extraer_cadena_digital(texto_pagina)
+
+        if not curp_estricta and not cadena_digital:
+            warnings.append("No se detectó CURP ni cadena digital de 20 dígitos; se usó el nombre original.")
+        elif not curp_estricta and cadena_digital:
+            warnings.append("Sin CURP en el PDF; se renombró usando la cadena digital.")
+
+        if tipo_doc == 'defuncion' and os.path.exists(resource_path('pdfs/MARCO DEFUNCION ORIGINAL.pdf')):
+            marco_file = 'pdfs/MARCO DEFUNCION ORIGINAL.pdf'
+        elif tipo_doc == 'matrimonio' and os.path.exists(resource_path('pdfs/MARCO MATRIMONIO ORIGINAL.pdf')):
+            marco_file = 'pdfs/MARCO MATRIMONIO ORIGINAL.pdf'
+        elif tipo_doc == 'divorcio' and os.path.exists(resource_path('pdfs/MARCO DIVORCIO ORIGINAL.pdf')):
+            marco_file = 'pdfs/MARCO DIVORCIO ORIGINAL.pdf'
+        else:
+            marco_file = 'pdfs/MARCO NACIMIENTO ORIGINAL.pdf'
+
         with open(resource_path(marco_file), 'rb') as f:
             base_pdf_bytes = f.read()
         base_overlay = PdfReader(io.BytesIO(base_pdf_bytes)).pages[0]
@@ -290,50 +670,102 @@ def merge_pdfs():
         )
         base_copy.merge_page(base_overlay)
         base_copy.merge_page(first_page)
+
+        folio_num = None
         if agregar_folio:
-            folio_overlay = generar_folio_pdf(base_copy.mediabox)
+            folio_overlay, folio_num = generar_folio_pdf(base_copy.mediabox)
             base_copy.merge_page(folio_overlay)
-            mensajes.append(f"{original_file.filename}: Folio generado")
+
         writer.add_page(base_copy)
         for i in range(1, len(original_pdf_reader.pages)):
             writer.add_page(original_pdf_reader.pages[i])
-        if estado_detectado:
-            reverso_path = resource_path(f'pdfs/reversos/{estado_detectado}.pdf')
-            if os.path.exists(reverso_path):
-                with open(reverso_path, 'rb') as f:
-                    reverso_reader = PdfReader(io.BytesIO(f.read()))
-                reverso_page = reverso_reader.pages[0]
-                reverso_page.mediabox = base_copy.mediabox
-                if curp:
-                    qr_overlay = generar_qr_con_texto(curp, base_copy.mediabox)
-                    reverso_page.merge_page(qr_overlay)
-                    mensajes.append(f"{original_file.filename}: QR con CURP agregado")
+
+        reverso_aplicado = None
+        if agregar_reverso:
+            if estado_detectado:
+                reverso_path = resource_path(f'pdfs/reversos/{estado_detectado}.pdf')
+                if os.path.exists(reverso_path):
+                    with open(reverso_path, 'rb') as f:
+                        reverso_reader = PdfReader(io.BytesIO(f.read()))
+                    reverso_page = reverso_reader.pages[0]
+                    reverso_page.mediabox = base_copy.mediabox
+                    if curp_qr:
+                        qr_overlay = generar_qr_con_texto(curp_qr, base_copy.mediabox)
+                        reverso_page.merge_page(qr_overlay)
+                    else:
+                        warnings.append("No se agregó QR en el reverso porque no se detectó CURP.")
+                    writer.add_page(reverso_page)
+                    reverso_aplicado = estado_detectado
                 else:
-                    mensajes.append(f"{original_file.filename}: CURP no detectada, no se agregó QR")
-                writer.add_page(reverso_page)
-                mensajes.append(f"{original_file.filename}: Reverso agregado ({estado_detectado})")
+                    warnings.append(f"Estado {estado_detectado} detectado, pero no se encontró su PDF de reverso.")
             else:
-                mensajes.append(f"{original_file.filename}: Estado detectado pero reverso no encontrado")
-        elif agregar_reverso:
-            mensajes.append(f"{original_file.filename}: No se detectó estado para reverso")
+                warnings.append("No se detectó el estado para agregar reverso. Puedes elegirlo manualmente.")
+
         output_pdf = io.BytesIO()
         writer.write(output_pdf)
         output_pdf.seek(0)
-        processed_files.append({
-            "filename": f"{original_file.filename}",
-            "content": output_pdf
+
+        nombre_salida, _ = construir_nombre_descarga(original_file.filename, texto_pagina, tipo_doc)
+        abreviatura = obtener_abreviatura_acta(tipo_doc)
+
+        detalle = {
+            "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"),
+            "usuario": usuario_actual,
+            "original": original_file.filename,
+            "filename": nombre_salida,
+            "tipo": abreviatura,
+            "estado": reverso_aplicado or "—",
+            "curp": curp_estricta or "—",
+            "cadena": cadena_digital or "—",
+            "folio": folio_num or "—",
+            "warnings": warnings,
+            "ok": True
+        }
+        detalles.append(detalle)
+        append_history({
+            "fecha": detalle["fecha"],
+            "usuario": detalle["usuario"],
+            "filename": detalle["filename"],
+            "tipo": detalle["tipo"],
+            "estado": detalle["estado"],
+            "identificador": curp_estricta or cadena_digital or original_file.filename,
+            "folio": detalle["folio"]
         })
+
+        processed_files.append({
+            "filename": nombre_salida,
+            "content": output_pdf,
+            "meta": detalle
+        })
+
     if not processed_files:
         return "No se procesó ningún archivo válido.", 400
-    for m in mensajes:
-        print(m)
+
+    if request.headers.get('X-Requested-With') == 'fetch':
+        payload = []
+        for file in processed_files:
+            file["content"].seek(0)
+            b64_data = base64.b64encode(file["content"].read()).decode('ascii')
+            payload.append({
+                "filename": file["filename"],
+                "data_b64": b64_data,
+                "meta": file["meta"]
+            })
+        return jsonify({
+            "files": payload,
+            "detalles": detalles,
+            "history": load_history()[:30]
+        })
+
     if len(processed_files) == 1:
+        processed_files[0]["content"].seek(0)
         return send_file(
             processed_files[0]["content"],
             mimetype='application/pdf',
             as_attachment=True,
             download_name=processed_files[0]["filename"]
         )
+
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, 'w') as zipf:
         for file in processed_files:
@@ -346,6 +778,7 @@ def merge_pdfs():
         as_attachment=True,
         download_name='pdf_combinados.zip'
     )
+
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 10000))

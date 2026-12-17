@@ -1,0 +1,79 @@
+[
+  {
+    "id": "cli-168118",
+    "nombre": "ENRIQUE",
+    "servicios": [
+      {
+        "nombre": "ACTAS",
+        "costo": 25.0
+      },
+      {
+        "nombre": "RFC",
+        "costo": 110.0
+      },
+      {
+        "nombre": "NSS",
+        "costo": 20.0
+      },
+      {
+        "nombre": "CFE",
+        "costo": 15.0
+      },
+      {
+        "nombre": "VIGENCIA",
+        "costo": 20.0
+      },
+      {
+        "nombre": "SEMANAS",
+        "costo": 35.0
+      },
+      {
+        "nombre": "NO DERECHO HABIENCIA",
+        "costo": 20.0
+      },
+      {
+        "nombre": "RESET INFONAVIT",
+        "costo": 50.0
+      }
+    ],
+    "creado": "17/12/2026 02:35"
+  },
+  {
+    "id": "cli-337523",
+    "nombre": "ELISA",
+    "telefono": "9641152486",
+    "curp": "",
+    "notas": "",
+    "creado": "17/12/2026 02:21",
+    "servicios": [
+      {
+        "nombre": "ACTAS",
+        "costo": 15.0
+      },
+      {
+        "nombre": "RFC CLON",
+        "costo": 15.0
+      },
+      {
+        "nombre": "RFC IDCIF",
+        "costo": 15.0
+      },
+      {
+        "nombre": "NSS",
+        "costo": 20.0
+      },
+      {
+        "nombre": "VIGENCIA",
+        "costo": 20.0
+      },
+      {
+        "nombre": "SEMANAS",
+        "costo": 35.0
+      },
+      {
+        "nombre": "NO DERECHOHABIENCIA",
+        "costo": 20.0
+      }
+    ]
+  }
+]

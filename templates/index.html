@@ -2,31 +2,1117 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SISTEMA YAZARETH</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>Gestoría Yazareth - Sistema de Marcos</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/fondo.jpeg') }}">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 </head>
 <body>
-    <div class="contenedor-cuadro">
-        <h2 id="titulo"><span>GESTORÍA  YAZARETH</span></h2>
-        <form action="{{ url_for('merge_pdfs') }}" method="post" enctype="multipart/form-data">
-            <input type="file" name="original_pdfs" accept="application/pdf" multiple required><br><br>
-            <label for="reverso">¿Agregar reverso?</label>
-            <select name="reverso" id="reverso">
-                <option value="no">No</option>
-                <option value="si">Sí</option>
-            </select><br><br>
-            <label for="folio">¿Agregar folio?</label>
-            <select name="folio" id="folio">
-                <option value="no">No</option>
-                <option value="si">Sí</option>
-            </select><br><br>
-            <button type="submit">Procesar PDFs</button>
-        </form>
-        <form action="{{ url_for('logout') }}" method="post" style="margin-top: 30px;">
-            <button type="submit" class="btn-logout">Cerrar sesión</button>
-        </form>
+    <div class="bg-logo-fixed" aria-hidden="true"></div>
+    <div class="aurora-layer" aria-hidden="true">
+        <div class="aurora-orb aurora-orb-1"></div>
+        <div class="aurora-orb aurora-orb-2"></div>
+        <div class="aurora-orb aurora-orb-3"></div>
     </div>
+    <svg class="aurora-waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+            <linearGradient id="borealTop" x1="0%" y1="0%" x2="100%" y2="25%">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.0" />
+                <stop offset="35%" stop-color="#9333ea" stop-opacity="0.65" />
+                <stop offset="72%" stop-color="#06b6d4" stop-opacity="0.62" />
+                <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.28" />
+            </linearGradient>
+            <linearGradient id="borealTopHighlight" x1="25%" y1="0%" x2="100%" y2="30%">
+                <stop offset="0%" stop-color="#c084fc" stop-opacity="0.0" />
+                <stop offset="55%" stop-color="#e879f9" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="borealBottomLeft" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.62" />
+                <stop offset="55%" stop-color="#4f46e5" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
+            </linearGradient>
+            <linearGradient id="borealBottomRight" x1="0%" y1="100%" x2="100%" y2="10%">
+                <stop offset="0%" stop-color="#6d28d9" stop-opacity="0.12" />
+                <stop offset="58%" stop-color="#a855f7" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.58" />
+            </linearGradient>
+        </defs>
+
+        <!-- Banda boreal superior derecha -->
+        <path d="M 380 0 C 600 135, 920 35, 1440 120 L 1440 0 Z" fill="url(#borealTop)" />
+        <path d="M 480 0 C 710 105, 990 22, 1440 85 L 1440 0 Z" fill="url(#borealTopHighlight)" />
+
+        <!-- Banda boreal diagonal izquierda / inferior -->
+        <path d="M 190 900 C 260 660, 470 500, 690 360 C 500 540, 390 690, 330 900 Z" fill="url(#borealBottomLeft)" />
+        <path d="M 0 740 C 220 650, 410 780, 620 900 L 0 900 Z" fill="url(#borealBottomLeft)" />
+
+        <!-- Banda boreal inferior derecha -->
+        <path d="M 820 900 C 1030 740, 1230 680, 1440 610 L 1440 900 Z" fill="url(#borealBottomRight)" />
+        <path d="M 920 900 C 1110 775, 1280 720, 1440 660 L 1440 900 Z" fill="url(#borealTopHighlight)" />
+    </svg>
+    <div class="bg-overlay" aria-hidden="true"></div>
+
+    <div class="app-shell" id="app-shell">
+        <div class="sidebar-backdrop" id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+        <!-- Menú lateral izquierdo desplegable -->
+        <aside class="sidebar" id="sidebar" aria-label="Menú lateral">
+            <div class="sidebar-brand">
+                <div class="sidebar-logo">
+                    <img src="{{ url_for('static', filename='img/fondo.jpeg') }}" alt="Logo Gestoría Yazareth">
+                </div>
+                <div>
+                    <div class="sidebar-title">GESTORÍA YAZARETH</div>
+                    <div class="sidebar-sub">Sistema de actas y marcos</div>
+                </div>
+            </div>
+
+            <div>
+                <div class="sidebar-label">Secciones</div>
+                <nav class="sidebar-nav">
+                    <button type="button" class="nav-item-btn active" data-tab="tab-procesar" data-label="Procesar PDFs">
+                        <i class="fa-solid fa-file-pdf"></i><span>Procesar PDFs</span>
+                    </button>
+                    <button type="button" class="nav-item-btn" data-tab="tab-historial" data-label="Historial">
+                        <i class="fa-solid fa-clock-rotate-left"></i><span>Historial</span>
+                    </button>
+                    <button type="button" class="nav-item-btn" data-tab="tab-clientes" data-label="Clientes">
+                        <i class="fa-solid fa-address-book"></i><span>Clientes</span>
+                    </button>
+                    <button type="button" class="nav-item-btn" data-tab="tab-cortes" data-label="Cortes">
+                        <i class="fa-solid fa-cash-register"></i><span>Cortes</span>
+                    </button>
+                    {% if is_admin %}
+                    <button type="button" class="nav-item-btn" data-tab="tab-admin" data-label="Usuarios">
+                        <i class="fa-solid fa-users-gear"></i><span>Usuarios</span>
+                    </button>
+                    {% endif %}
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="user-pill">
+                    <i class="fa-solid fa-circle-user"></i>
+                    <span>{{ username or 'Usuario' }}</span>
+                </div>
+                <form action="{{ url_for('logout') }}" method="post">
+                    <button type="submit" class="btn btn-logout btn-block btn-sm">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                        <span>Cerrar sesión</span>
+                    </button>
+                </form>
+            </div>
+        </aside>
+
+        <!-- Área principal -->
+        <main class="main-content">
+            <div class="top-bar-slim">
+                <button type="button" class="toggle-sidebar-btn" id="btn-toggle-menu" onclick="toggleSidebar()">
+                    <i class="fa-solid fa-bars"></i>
+                    <span>Menú</span>
+                </button>
+                <span class="current-section-tag" id="current-section-tag">Procesar PDFs</span>
+            </div>
+
+            <section class="contenedor-cuadro">
+                {% if mensaje_admin %}
+                <div class="alert-box {{ 'error-box' if tipo_msg == 'error' else 'success-box' }}" role="alert">
+                    <i class="fa-solid {{ 'fa-circle-exclamation' if tipo_msg == 'error' else 'fa-circle-check' }}"></i>
+                    <span>{{ mensaje_admin }}</span>
+                </div>
+                {% endif %}
+
+                <!-- PANEL 1: PROCESAR PDFs -->
+                <div class="tab-panel active" id="tab-procesar">
+                                        <form id="pdf-form" class="form-stack" action="{{ url_for('merge_pdfs') }}" method="post" enctype="multipart/form-data">
+                        <div class="card-header-line">
+                            <i class="fa-solid fa-file-pdf card-header-icon"></i>
+                            <span class="card-header-divider"></span>
+                            <h2 class="card-header-title">Seleccionar actas en PDF</h2>
+                        </div>
+                        <div class="form-group">
+                            <div class="file-drop-zone" id="drop-zone">
+                                <input type="file" id="original_pdfs" name="original_pdfs" accept="application/pdf,.pdf" multiple required>
+                                <div class="file-drop-icon">
+                                    <i class="fa-solid fa-cloud-arrow-up"></i>
+                                </div>
+                                <p class="file-drop-text">Toca aquí o arrastra tus archivos PDF</p>
+                                <p class="file-drop-hint">Hasta 20 archivos PDF &middot; Descarga directa individual (sin ZIP)</p>
+                                <p class="file-selected-info" id="file-info"></p>
+                            </div>
+                        </div>
+
+                        <div class="options-grid-4">
+                            <div class="form-group">
+                                <label for="reverso">
+                                    <i class="fa-solid fa-rotate"></i> ¿Reverso?
+                                </label>
+                                <select name="reverso" id="reverso">
+                                    <option value="no">No</option>
+                                    <option value="si">Sí</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="folio">
+                                    <i class="fa-solid fa-hashtag"></i> ¿Folio?
+                                </label>
+                                <select name="folio" id="folio">
+                                    <option value="no">No</option>
+                                    <option value="si">Sí</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="tipo_manual">
+                                    <i class="fa-solid fa-tag"></i> Tipo (respaldo)
+                                </label>
+                                <select name="tipo_manual" id="tipo_manual">
+                                    <option value="auto">Automático</option>
+                                    <option value="nacimiento">Nacimiento (NAC)</option>
+                                    <option value="matrimonio">Matrimonio (MAT)</option>
+                                    <option value="defuncion">Defunción (DEF)</option>
+                                    <option value="divorcio">Divorcio (DIV)</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="estado_manual">
+                                    <i class="fa-solid fa-map-location-dot"></i> Estado (respaldo)
+                                </label>
+                                <select name="estado_manual" id="estado_manual">
+                                    <option value="AUTO">Automático</option>
+                                    {% for est in estados_lista %}
+                                    <option value="{{ est }}">{{ est }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                    <div class="presets-row">
+                        <button type="button" class="preset-chip" onclick="aplicarPreset('si','si')">
+                            <i class="fa-solid fa-bolt"></i> Con reverso y folio
+                        </button>
+                        <button type="button" class="preset-chip" onclick="aplicarPreset('si','no')">
+                            <i class="fa-solid fa-rotate"></i> Solo reverso
+                        </button>
+                        <button type="button" class="preset-chip" onclick="aplicarPreset('no','si')">
+                            <i class="fa-solid fa-barcode"></i> Solo marco + folio
+                        </button>
+                        <button type="button" class="preset-chip" onclick="aplicarPreset('no','no')">
+                            <i class="fa-solid fa-border-all"></i> Solo marco
+                        </button>
+                    </div>
+
+                        <button type="submit" class="btn btn-primary btn-block" id="btn-submit">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            <span>Procesar PDFs</span>
+                        </button>
+</form>
+
+                    <div class="section-card" id="results-card" style="display: none;">
+                        <h3 class="section-title">
+                            <i class="fa-solid fa-list-check"></i> Resumen de archivos procesados
+                        </h3>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Archivo descargado</th>
+                                        <th>Tipo</th>
+                                        <th>CURP / Cadena</th>
+                                        <th>Estado</th>
+                                        <th>Folio</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="results-body"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL 2: HISTORIAL -->
+                <div class="tab-panel" id="tab-historial">
+                    <div class="section-card" style="margin-top: 0;">
+                        <h3 class="section-title">
+                            <i class="fa-solid fa-clock-rotate-left"></i> Últimos trámites procesados
+                        </h3>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Usuario</th>
+                                        <th>Archivo</th>
+                                        <th>Tipo</th>
+                                        <th>Identificador</th>
+                                        <th>Estado</th>
+                                        <th>Folio</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-body">
+                                    {% if history %}
+                                        {% for item in history %}
+                                        <tr>
+                                            <td>{{ item.fecha }}</td>
+                                            <td>{{ item.usuario }}</td>
+                                            <td>{{ item.filename }}</td>
+                                            <td><span class="badge">{{ item.tipo }}</span></td>
+                                            <td>{{ item.identificador }}</td>
+                                            <td>{{ item.estado }}</td>
+                                            <td>{{ item.folio }}</td>
+                                        </tr>
+                                        {% endfor %}
+                                    {% else %}
+                                        <tr><td colspan="7" style="text-align:center;color:#94a3b8;">Aún no hay trámites registrados.</td></tr>
+                                    {% endif %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL 3: CLIENTES (NOMBRE + SERVICIOS Y COSTOS) -->
+                <div class="tab-panel" id="tab-clientes">
+                    <div class="admin-grid">
+                        <div class="section-card" style="margin-top: 0;">
+                            <h3 class="section-title">
+                                <i class="fa-solid fa-user-plus"></i> Registrar cliente y sus servicios
+                            </h3>
+                            <form id="cliente-form" class="form-stack" onsubmit="guardarCliente(event)">
+                                <input type="hidden" id="cli-edit-id" value="">
+                                <div class="form-group">
+                                    <label for="cli-nombre"><i class="fa-solid fa-user"></i> Nombre del cliente</label>
+                                    <input type="text" id="cli-nombre" placeholder="Ej. María López Gómez" required>
+                                </div>
+
+                                <div class="form-group">
+                                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                        <label style="margin:0;"><i class="fa-solid fa-tags"></i> Servicios y costos asignados</label>
+                                        <button type="button" class="btn btn-secondary btn-sm" onclick="agregarServicioAlClienteForm()">
+                                            <i class="fa-solid fa-plus"></i> Agregar servicio
+                                        </button>
+                                    </div>
+                                    <div id="cli-servicios-lista" class="form-stack" style="gap:10px;margin-top:6px;"></div>
+                                </div>
+
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                                    <button type="submit" class="btn btn-primary" style="flex:1;" id="btn-guardar-cliente">
+                                        <i class="fa-solid fa-floppy-disk"></i> <span>Guardar cliente</span>
+                                    </button>
+                                    <button type="button" class="btn btn-secondary" onclick="cancelarEdicionCliente()">
+                                        <i class="fa-solid fa-rotate-left"></i> Limpiar
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div class="section-card" style="margin-top: 0;">
+                            <h3 class="section-title">
+                                <i class="fa-solid fa-address-book"></i> Clientes registrados
+                            </h3>
+                            <div class="table-wrap">
+                                <table class="data-table" id="tabla-clientes">
+                                    <thead>
+                                        <tr>
+                                            <th>Cliente</th>
+                                            <th>Servicios y costos</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="clientes-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL 4: CORTES GLOBALES POR CLIENTE -->
+                <div class="tab-panel" id="tab-cortes">
+                    <div class="section-card" style="margin-top: 0;">
+                        <h3 class="section-title">
+                            <i class="fa-solid fa-cash-register"></i> Corte por cliente (total global de servicios)
+                        </h3>
+                        <div class="toolbar-row">
+                            <button type="button" class="btn btn-primary btn-sm" onclick="agregarTarjetaCorteCliente()">
+                                <i class="fa-solid fa-user-plus"></i> Agregar cliente al corte
+                            </button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="descargarCortePDF()">
+                                <i class="fa-solid fa-file-arrow-down"></i> Descargar PDF de corte general
+                            </button>
+                            <button type="button" class="btn btn-logout btn-sm" onclick="vaciarCortes()">
+                                <i class="fa-solid fa-trash"></i> Vaciar corte
+                            </button>
+                        </div>
+
+                        <div id="cortes-clientes-lista" class="form-stack" style="gap:14px;"></div>
+
+                        <div class="section-card" style="margin-top:16px;background:rgba(139,92,246,0.14);border-color:rgba(103,232,249,0.35);">
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                                <span style="font-size:1rem;font-weight:700;color:#f8fafc;">
+                                    <i class="fa-solid fa-receipt" style="color:#67e8f9;"></i> Total final de todos los clientes
+                                </span>
+                                <span id="corteTotalFinal" style="font-size:1.35rem;font-weight:800;color:#67e8f9;">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PANEL 4: ADMINISTRACIÓN DE USUARIOS -->
+                {% if is_admin %}
+                <div class="tab-panel" id="tab-admin">
+                    <div class="admin-grid">
+                        <div class="section-card" style="margin-top: 0;">
+                            <h3 class="section-title">
+                                <i class="fa-solid fa-user-plus"></i> Crear nuevo usuario
+                            </h3>
+                            <form class="form-stack" action="{{ url_for('crear_usuario') }}" method="post">
+                                <div class="form-group">
+                                    <label for="nuevo_usuario">Usuario</label>
+                                    <input type="text" id="nuevo_usuario" name="nuevo_usuario" placeholder="Ej. operador1" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="nueva_contraseña">Contraseña</label>
+                                    <input type="password" id="nueva_contraseña" name="nueva_contraseña" placeholder="Contraseña segura" required>
+                                </div>
+                                <button type="submit" class="btn btn-primary btn-block">
+                                    <i class="fa-solid fa-check"></i> Guardar usuario
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="section-card" style="margin-top: 0;">
+                            <h3 class="section-title">
+                                <i class="fa-solid fa-users"></i> Usuarios registrados
+                            </h3>
+                            {% for u in users_list %}
+                            <div class="user-row">
+                                <span><i class="fa-solid fa-user"></i> {{ u }}</span>
+                                {% if u != 'admin' %}
+                                <form action="{{ url_for('eliminar_usuario') }}" method="post">
+                                    <input type="hidden" name="usuario_a_eliminar" value="{{ u }}">
+                                    <button type="submit" class="btn btn-logout btn-sm">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                                {% else %}
+                                <span class="badge badge-ok">Admin</span>
+                                {% endif %}
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
+
+            <p class="footer-note">&copy; Gestoría Yazareth &middot; Todos los derechos reservados</p>
+        </main>
+    </div>
+
+    <!-- Modal Vista Previa PDF -->
+    <div class="modal-backdrop" id="preview-modal" role="dialog" aria-modal="true" aria-labelledby="preview-title">
+        <div class="modal-dialog">
+            <div class="modal-header">
+                <span class="modal-title" id="preview-title">Vista previa</span>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="cerrarPreview()">
+                    <i class="fa-solid fa-xmark"></i> Cerrar
+                </button>
+            </div>
+            <iframe class="modal-iframe" id="preview-iframe" title="Vista previa del PDF"></iframe>
+        </div>
+    </div>
+
+    <script>
+(function () {
+    const appShell = document.getElementById('app-shell');
+    const sectionTag = document.getElementById('current-section-tag');
+
+    function toggleSidebar(forceState) {
+        if (!appShell) return;
+        const isMobile = window.innerWidth <= 820;
+        if (isMobile) {
+            if (typeof forceState === 'boolean') {
+                appShell.classList.toggle('mobile-open', forceState);
+            } else {
+                appShell.classList.toggle('mobile-open');
+            }
+        } else {
+            if (typeof forceState === 'boolean') {
+                appShell.classList.toggle('sidebar-collapsed', !forceState);
+            } else {
+                appShell.classList.toggle('sidebar-collapsed');
+            }
+        }
+    }
+    window.toggleSidebar = toggleSidebar;
+
+    function activarSeccion(tabId, labelText) {
+        if (!tabId) return;
+        const targetPanel = document.getElementById(tabId);
+        if (!targetPanel) return;
+
+        document.querySelectorAll('.nav-item-btn').forEach(function (btn) {
+            btn.classList.toggle('active', btn.dataset.tab === tabId);
+        });
+        document.querySelectorAll('.tab-panel').forEach(function (panel) {
+            panel.classList.toggle('active', panel.id === tabId);
+        });
+
+        if (sectionTag) {
+            sectionTag.textContent = labelText || targetPanel.dataset.label || tabId;
+        }
+        if (window.innerWidth <= 820) {
+            toggleSidebar(false);
+        }
+    }
+    window.activarSeccion = activarSeccion;
+
+    document.querySelectorAll('.nav-item-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault();
+            activarSeccion(btn.dataset.tab, btn.dataset.label);
+        });
+    });
+
+    function aplicarPreset(reverso, folio) {
+        const revEl = document.getElementById('reverso');
+        const folEl = document.getElementById('folio');
+        if (revEl) revEl.value = reverso;
+        if (folEl) folEl.value = folio;
+    }
+    window.aplicarPreset = aplicarPreset;
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (eventName) {
+        window.addEventListener(eventName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }, false);
+        document.addEventListener(eventName, function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }, false);
+    });
+
+    const form = document.getElementById('pdf-form');
+    const fileInput = document.getElementById('original_pdfs');
+    const fileInfo = document.getElementById('file-info');
+    const dropZone = document.getElementById('drop-zone');
+    const btnSubmit = document.getElementById('btn-submit');
+    const resultsCard = document.getElementById('results-card');
+    const resultsBody = document.getElementById('results-body');
+    const historyBody = document.getElementById('history-body');
+    const previewModal = document.getElementById('preview-modal');
+    const previewTitle = document.getElementById('preview-title');
+    const previewIframe = document.getElementById('preview-iframe');
+    let currentPreviewUrl = null;
+    const processedBlobs = [];
+    window.processedBlobs = processedBlobs;
+
+    function renderFileInfo(fileList) {
+        if (!fileInfo) return;
+        if (!fileList || fileList.length === 0) {
+            fileInfo.innerHTML = '';
+        } else if (fileList.length === 1) {
+            fileInfo.textContent = fileList[0].name;
+        } else {
+            fileInfo.textContent = fileList.length + ' archivos PDF listos para procesar';
+        }
+    }
+
+    if (fileInput) {
+        fileInput.addEventListener('change', function () {
+            renderFileInfo(fileInput.files);
+        });
+    }
+
+    if (dropZone) {
+        ['dragenter', 'dragover'].forEach(function (evt) {
+            dropZone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave'].forEach(function (evt) {
+            dropZone.addEventListener(evt, function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('dragover');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', function (e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.classList.remove('dragover');
+            const dt = e.dataTransfer;
+            if (!dt || !dt.files || dt.files.length === 0 || !fileInput) return;
+
+            const pdfFiles = Array.from(dt.files).filter(function (file) {
+                return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+            });
+            if (pdfFiles.length === 0) {
+                if (fileInfo) fileInfo.textContent = 'Suelta únicamente archivos PDF.';
+                return;
+            }
+            const transfer = new DataTransfer();
+            pdfFiles.forEach(function (file) { transfer.items.add(file); });
+            fileInput.files = transfer.files;
+            renderFileInfo(fileInput.files);
+        }, false);
+    }
+
+    function base64ToPdfBlob(base64Data) {
+        const binaryStr = atob(base64Data);
+        const bytes = new Uint8Array(binaryStr.length);
+        for (let i = 0; i < binaryStr.length; i++) {
+            bytes[i] = binaryStr.charCodeAt(i);
+        }
+        return new Blob([bytes], { type: 'application/pdf' });
+    }
+
+    function triggerBlobDownload(blob, filename, delayMs) {
+        setTimeout(function () {
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        }, delayMs || 0);
+    }
+    window.triggerBlobDownload = triggerBlobDownload;
+
+    function abrirPreview(idx) {
+        const item = processedBlobs[idx];
+        if (!item || !previewModal || !previewIframe || !previewTitle) return;
+        if (currentPreviewUrl) URL.revokeObjectURL(currentPreviewUrl);
+        currentPreviewUrl = URL.createObjectURL(item.blob);
+        previewTitle.textContent = item.filename;
+        previewIframe.src = currentPreviewUrl;
+        previewModal.classList.add('open');
+    }
+    window.abrirPreview = abrirPreview;
+
+    function cerrarPreview() {
+        if (!previewModal) return;
+        previewModal.classList.remove('open');
+        if (previewIframe) previewIframe.src = 'about:blank';
+        if (currentPreviewUrl) {
+            URL.revokeObjectURL(currentPreviewUrl);
+            currentPreviewUrl = null;
+        }
+    }
+    window.cerrarPreview = cerrarPreview;
+
+    function actualizarTablaHistorial(items) {
+        if (!Array.isArray(items) || items.length === 0 || !historyBody) return;
+        historyBody.innerHTML = items.map(function (it) {
+            return '<tr>' +
+                '<td>' + escapeHtml(it.fecha || '') + '</td>' +
+                '<td>' + escapeHtml(it.usuario || '') + '</td>' +
+                '<td>' + escapeHtml(it.filename || '') + '</td>' +
+                '<td><span class="badge">' + escapeHtml(it.tipo || '') + '</span></td>' +
+                '<td>' + escapeHtml(it.identificador || '') + '</td>' +
+                '<td>' + escapeHtml(it.estado || '—') + '</td>' +
+                '<td>' + escapeHtml(it.folio || '—') + '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    if (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
+            if (fileInput.files.length > 20) {
+                alert('No puedes subir más de 20 archivos.');
+                return;
+            }
+
+            const originalBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
+            if (btnSubmit) {
+                btnSubmit.disabled = true;
+                btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Procesando PDFs...</span>';
+            }
+
+            try {
+                const formData = new FormData(form);
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'X-Requested-With': 'fetch' }
+                });
+
+                if (!response.ok) {
+                    const errText = await response.text();
+                    alert(errText || 'Ocurrió un error al procesar los PDFs.');
+                    return;
+                }
+
+                const result = await response.json();
+                processedBlobs.length = 0;
+                if (resultsBody) resultsBody.innerHTML = '';
+
+                if (result.files && Array.isArray(result.files)) {
+                    result.files.forEach(function (item, index) {
+                        const blob = base64ToPdfBlob(item.data_b64);
+                        processedBlobs.push({ filename: item.filename, blob: blob });
+                        triggerBlobDownload(blob, item.filename, index * 300);
+
+                        const meta = item.meta || {};
+                        const idText = (meta.curp && meta.curp !== '—') ? meta.curp : (meta.cadena || '—');
+                        const warningsHtml = (meta.warnings && meta.warnings.length > 0)
+                            ? '<div class="warn-list">' + meta.warnings.map(function (w) { return '<span>&#9888; ' + escapeHtml(w) + '</span>'; }).join('') + '</div>'
+                            : '';
+
+                        if (resultsBody) {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML =
+                                '<td><strong>' + escapeHtml(item.filename) + '</strong>' + warningsHtml + '</td>' +
+                                '<td><span class="badge">' + escapeHtml(meta.tipo || '—') + '</span></td>' +
+                                '<td>' + escapeHtml(idText) + '</td>' +
+                                '<td>' + escapeHtml(meta.estado || '—') + '</td>' +
+                                '<td>' + escapeHtml(meta.folio || '—') + '</td>' +
+                                '<td style="white-space:nowrap;">' +
+                                    '<button type="button" class="btn btn-secondary btn-sm" onclick="abrirPreview(' + index + ')"><i class="fa-solid fa-eye"></i></button> ' +
+                                    '<button type="button" class="btn btn-primary btn-sm" onclick="triggerBlobDownload(processedBlobs[' + index + '].blob, processedBlobs[' + index + '].filename, 0)"><i class="fa-solid fa-download"></i></button>' +
+                                '</td>';
+                            resultsBody.appendChild(tr);
+                        }
+                    });
+
+                    if (resultsCard) resultsCard.style.display = 'block';
+                    if (fileInfo) fileInfo.textContent = 'Listo: se descargaron ' + result.files.length + ' archivo(s) PDF.';
+                }
+
+                if (result.history) actualizarTablaHistorial(result.history);
+            } catch (err) {
+                alert('Error de conexión al procesar los archivos.');
+            } finally {
+                if (btnSubmit) {
+                    btnSubmit.disabled = false;
+                    btnSubmit.innerHTML = originalBtnHtml;
+                }
+            }
+        });
+    }
+
+    let clientesCache = {{ clients | tojson | safe }};
+    let activeCortesCache = {{ active_cortes | tojson | safe }};
+    const STORAGE_CORTES_KEY = 'gestoria_yazareth_cortes_v1';
+    let saveCortesTimer = null;
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+    }
+
+    function escapeAttr(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+
+    function agregarServicioAlClienteForm(nombre, costo) {
+        const cont = document.getElementById('cli-servicios-lista');
+        if (!cont) return;
+        const nomVal = nombre !== undefined && nombre !== null ? String(nombre) : '';
+        const cosVal = costo !== undefined && costo !== null && costo !== '' ? String(costo) : '';
+        const fila = document.createElement('div');
+        fila.className = 'cli-srv-row';
+        fila.style.cssText = 'display:grid;grid-template-columns:1fr 120px auto;gap:8px;align-items:center;';
+        fila.innerHTML =
+            '<input type="text" class="cli-srv-nombre" value="' + escapeHtml(nomVal) + '" placeholder="Servicio (ej. Acta, RFC, IMSS)" required>' +
+            '<input type="number" class="cli-srv-costo" value="' + escapeHtml(cosVal) + '" min="0" step="0.01" placeholder="Costo $" required>' +
+            '<button type="button" class="btn btn-logout btn-sm" title="Quitar servicio" onclick="this.closest(\'.cli-srv-row\').remove();"><i class="fa-solid fa-xmark"></i></button>';
+        cont.appendChild(fila);
+    }
+    window.agregarServicioAlClienteForm = agregarServicioAlClienteForm;
+
+    function cancelarEdicionCliente() {
+        const idEl = document.getElementById('cli-edit-id');
+        const nomEl = document.getElementById('cli-nombre');
+        const contEl = document.getElementById('cli-servicios-lista');
+        const btnEl = document.getElementById('btn-guardar-cliente');
+        if (idEl) idEl.value = '';
+        if (nomEl) nomEl.value = '';
+        if (contEl) contEl.innerHTML = '';
+        if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Guardar cliente</span>';
+        agregarServicioAlClienteForm('', '');
+    }
+    window.cancelarEdicionCliente = cancelarEdicionCliente;
+
+    function editarCliente(cliId) {
+        const cli = clientesCache.find(function (c) { return c.id === cliId; });
+        if (!cli) return;
+        const idEl = document.getElementById('cli-edit-id');
+        const nomEl = document.getElementById('cli-nombre');
+        const contEl = document.getElementById('cli-servicios-lista');
+        const btnEl = document.getElementById('btn-guardar-cliente');
+        if (idEl) idEl.value = cli.id;
+        if (nomEl) nomEl.value = cli.nombre || '';
+        if (contEl) {
+            contEl.innerHTML = '';
+            const listaSrv = Array.isArray(cli.servicios) && cli.servicios.length ? cli.servicios : [{ nombre: '', costo: '' }];
+            listaSrv.forEach(function (s) { agregarServicioAlClienteForm(s.nombre, s.costo); });
+        }
+        if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-check"></i> <span>Actualizar cliente</span>';
+        if (nomEl) nomEl.focus();
+    }
+    window.editarCliente = editarCliente;
+
+    function renderClientes() {
+        const tbody = document.getElementById('clientes-body');
+        if (!tbody) return;
+        if (!clientesCache.length) {
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Aún no hay clientes registrados.</td></tr>';
+            refrescarSelectsClientesCorte();
+            return;
+        }
+        tbody.innerHTML = clientesCache.map(function (c) {
+            const srvs = Array.isArray(c.servicios) ? c.servicios : [];
+            const badges = srvs.length
+                ? srvs.map(function (s) {
+                    return '<span class="badge" style="margin:2px 4px 2px 0;">' + escapeHtml(s.nombre) + ': $' + Number(s.costo || 0).toFixed(2) + '</span>';
+                }).join('')
+                : '<span style="color:#94a3b8;">Sin servicios</span>';
+            return '<tr>' +
+                '<td><strong>' + escapeHtml(c.nombre) + '</strong></td>' +
+                '<td>' + badges + '</td>' +
+                '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" title="Editar servicios" onclick="editarCliente(\'' + escapeAttr(c.id) + '\')"><i class="fa-solid fa-pen"></i></button> ' +
+                    '<button type="button" class="btn btn-primary btn-sm" title="Enviar a corte" onclick="seleccionarClienteEnCorte(\'' + escapeAttr(c.id) + '\')"><i class="fa-solid fa-arrow-right"></i></button> ' +
+                    '<button type="button" class="btn btn-logout btn-sm" title="Eliminar cliente" onclick="eliminarCliente(\'' + escapeAttr(c.id) + '\')"><i class="fa-solid fa-trash"></i></button>' +
+                '</td>' +
+                '</tr>';
+        }).join('');
+        refrescarSelectsClientesCorte();
+    }
+
+    async function guardarCliente(e) {
+        e.preventDefault();
+        const nomEl = document.getElementById('cli-nombre');
+        const editEl = document.getElementById('cli-edit-id');
+        const nombre = nomEl ? nomEl.value.trim() : '';
+        const editId = editEl ? editEl.value.trim() : '';
+        if (!nombre) return;
+
+        const servicios = [];
+        document.querySelectorAll('#cli-servicios-lista .cli-srv-row').forEach(function (row) {
+            const sNom = (row.querySelector('.cli-srv-nombre')?.value || '').trim();
+            const sCos = parseFloat(row.querySelector('.cli-srv-costo')?.value) || 0;
+            if (sNom) servicios.push({ nombre: sNom, costo: sCos });
+        });
+
+        const resp = await fetch('/api/clientes', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: editId || undefined, nombre: nombre, servicios: servicios })
+        });
+        if (resp.ok) {
+            const data = await resp.json();
+            clientesCache = data.clients || clientesCache;
+            renderClientes();
+            cancelarEdicionCliente();
+        } else {
+            alert('No se pudo guardar el cliente.');
+        }
+    }
+    window.guardarCliente = guardarCliente;
+
+    async function eliminarCliente(id) {
+        const resp = await fetch('/api/clientes/' + encodeURIComponent(id), { method: 'DELETE' });
+        if (resp.ok) {
+            const data = await resp.json();
+            clientesCache = data.clients || [];
+            renderClientes();
+        }
+    }
+    window.eliminarCliente = eliminarCliente;
+
+    function leerCortesGuardadosLocal() {
+        try {
+            const raw = localStorage.getItem(STORAGE_CORTES_KEY);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch (err) {}
+        return Array.isArray(activeCortesCache) ? activeCortesCache : [];
+    }
+
+    function recolectarEstadoCortes() {
+        const lista = [];
+        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
+            const cliId = card.querySelector('.corte-cliente-select')?.value || '';
+            const cantidades = {};
+            card.querySelectorAll('.corte-srv-item').forEach(function (item) {
+                const nombreSrv = item.dataset.srvNombre || '';
+                const cant = parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0;
+                if (nombreSrv) cantidades[nombreSrv] = Math.max(0, cant);
+            });
+            lista.push({ cliId: cliId, cantidades: cantidades });
+        });
+        return lista;
+    }
+
+    function persistirCortesEnSegundoPlano() {
+        const estado = recolectarEstadoCortes();
+        try {
+            localStorage.setItem(STORAGE_CORTES_KEY, JSON.stringify(estado));
+        } catch (err) {}
+        clearTimeout(saveCortesTimer);
+        saveCortesTimer = setTimeout(function () {
+            fetch('/api/cortes_actuales', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cortes: estado })
+            }).catch(function () {});
+        }, 250);
+    }
+    window.persistirCortesEnSegundoPlano = persistirCortesEnSegundoPlano;
+
+    function opcionesClientesHtml(selectedId) {
+        if (!clientesCache.length) {
+            return '<option value="">Registra un cliente primero</option>';
+        }
+        return clientesCache.map(function (c) {
+            const sel = (selectedId && c.id === selectedId) ? 'selected' : '';
+            return '<option value="' + escapeAttr(c.id) + '" ' + sel + '>' + escapeHtml(c.nombre) + '</option>';
+        }).join('');
+    }
+
+    function refrescarSelectsClientesCorte() {
+        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
+            const sel = card.querySelector('.corte-cliente-select');
+            if (!sel) return;
+            const prev = sel.value;
+            const actuales = {};
+            card.querySelectorAll('.corte-srv-item').forEach(function (item) {
+                actuales[item.dataset.srvNombre] = parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0;
+            });
+            sel.innerHTML = opcionesClientesHtml(prev);
+            renderServiciosDelClienteEnCorte(card, sel.value, actuales, false);
+        });
+    }
+
+    function construirTextoWhatsApp(card) {
+        const sel = card.querySelector('.corte-cliente-select');
+        const cliId = sel ? sel.value : '';
+        const cli = clientesCache.find(function (c) { return c.id === cliId; });
+        const nombreCliente = (cli && cli.nombre) ? cli.nombre : (sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : 'Cliente');
+
+        const lineas = [];
+        let total = 0;
+
+        card.querySelectorAll('.corte-srv-item').forEach(function (item) {
+            const srvNombre = item.dataset.srvNombre || 'Servicio';
+            const costo = parseFloat(item.dataset.costo) || 0;
+            const cant = Math.max(0, parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0);
+            if (cant > 0) {
+                const sub = costo * cant;
+                total += sub;
+                lineas.push('• ' + cant + ' x ' + srvNombre + ': $' + sub.toFixed(2));
+            }
+        });
+
+        if (!lineas.length) {
+            return '*GESTORÍA YAZARETH*\nCliente: *' + nombreCliente + '*\nTotal a pagar: *$0.00*';
+        }
+
+        return [
+            '*GESTORÍA YAZARETH*',
+            'Cliente: *' + nombreCliente + '*',
+            'Detalle de servicios:',
+            lineas.join('\n'),
+            '*Total a pagar: $' + total.toFixed(2) + '*'
+        ].join('\n');
+    }
+
+    function actualizarTextoWhatsAppTarjeta(card) {
+        if (!card) return;
+        const ta = card.querySelector('.corte-wa-texto');
+        if (ta) {
+            ta.value = construirTextoWhatsApp(card);
+        }
+    }
+
+    function copiarTextoWhatsApp(btnEl) {
+        const card = btnEl.closest('.corte-cliente-card');
+        if (!card) return;
+        const texto = construirTextoWhatsApp(card);
+        const ta = card.querySelector('.corte-wa-texto');
+        if (ta) ta.value = texto;
+
+        const confirmar = function () {
+            const orig = btnEl.innerHTML;
+            btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Copiado';
+            setTimeout(function () { btnEl.innerHTML = orig; }, 1600);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(texto).then(confirmar).catch(function () {
+                if (ta) {
+                    ta.select();
+                    document.execCommand('copy');
+                }
+                confirmar();
+            });
+        } else if (ta) {
+            ta.select();
+            document.execCommand('copy');
+            confirmar();
+        }
+    }
+    window.copiarTextoWhatsApp = copiarTextoWhatsApp;
+
+    function renderServiciosDelClienteEnCorte(card, cliId, cantidadesPrevias, shouldPersist) {
+        const cont = card.querySelector('.corte-servicios-grid');
+        if (!cont) return;
+        const prevMap = cantidadesPrevias || {};
+        const persistFlag = shouldPersist !== false;
+        const cli = clientesCache.find(function (c) { return c.id === cliId; }) || clientesCache[0];
+        if (!cli || !Array.isArray(cli.servicios) || !cli.servicios.length) {
+            cont.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;">Este cliente no tiene servicios asignados.</p>';
+            actualizarTotalTarjetaCorte(card, persistFlag);
+            return;
+        }
+
+        cont.innerHTML = cli.servicios.map(function (srv) {
+            const cantVal = prevMap[srv.nombre] !== undefined ? prevMap[srv.nombre] : 0;
+            const costoNum = Number(srv.costo || 0);
+            return '<div class="corte-srv-item" data-srv-nombre="' + escapeHtml(srv.nombre) + '" data-costo="' + costoNum + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,13,35,0.72);border:1px solid rgba(148,163,184,0.16);flex-wrap:wrap;">' +
+                '<div style="display:flex;flex-direction:column;">' +
+                    '<strong style="font-size:0.9rem;color:#f8fafc;">' + escapeHtml(srv.nombre) + '</strong>' +
+                    '<span style="font-size:0.78rem;color:#94a3b8;">Costo asignado: $' + costoNum.toFixed(2) + '</span>' +
+                '</div>' +
+                '<div style="display:flex;align-items:center;gap:8px;">' +
+                    '<label style="font-size:0.8rem;color:#cbd5e1;">Cant.:</label>' +
+                    '<input type="number" class="corte-srv-cant" value="' + cantVal + '" min="0" style="width:76px;padding:7px 10px;" oninput="actualizarTotalTarjetaCorte(this.closest(\'.corte-cliente-card\'))">' +
+                '</div>' +
+                '</div>';
+        }).join('');
+
+        actualizarTotalTarjetaCorte(card, persistFlag);
+    }
+    window.renderServiciosDelClienteEnCorte = renderServiciosDelClienteEnCorte;
+
+    function actualizarTotalTarjetaCorte(card, shouldPersist) {
+        if (!card) return;
+        const persistFlag = shouldPersist !== false;
+        let subtotalCliente = 0;
+        card.querySelectorAll('.corte-srv-item').forEach(function (item) {
+            const costo = parseFloat(item.dataset.costo) || 0;
+            const cant = Math.max(0, parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0);
+            subtotalCliente += (costo * cant);
+        });
+        const totalEl = card.querySelector('.corte-cliente-subtotal');
+        if (totalEl) totalEl.textContent = '$' + subtotalCliente.toFixed(2);
+        actualizarTextoWhatsAppTarjeta(card);
+        actualizarTotalFinalCorte();
+        if (persistFlag) persistirCortesEnSegundoPlano();
+    }
+    window.actualizarTotalTarjetaCorte = actualizarTotalTarjetaCorte;
+
+    function actualizarTotalFinalCorte() {
+        let granTotal = 0;
+        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
+            const txt = (card.querySelector('.corte-cliente-subtotal')?.textContent || '$0.00').replace(/[^0-9.-]+/g, '');
+            granTotal += parseFloat(txt) || 0;
+        });
+        const finalEl = document.getElementById('corteTotalFinal');
+        if (finalEl) finalEl.textContent = '$' + granTotal.toFixed(2);
+    }
+    window.actualizarTotalFinalCorte = actualizarTotalFinalCorte;
+
+    function agregarTarjetaCorteCliente(cliId, cantidadesPrevias, shouldPersist) {
+        const lista = document.getElementById('cortes-clientes-lista');
+        if (!lista) return;
+        const prevMap = cantidadesPrevias || {};
+        const persistFlag = shouldPersist !== false;
+        const idInicial = cliId || (clientesCache[0] ? clientesCache[0].id : '');
+        const card = document.createElement('div');
+        card.className = 'section-card corte-cliente-card';
+        card.style.marginTop = '0';
+        card.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">' +
+                '<div style="flex:1;min-width:210px;">' +
+                    '<label style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:5px;">Cliente</label>' +
+                    '<select class="corte-cliente-select" onchange="renderServiciosDelClienteEnCorte(this.closest(\'.corte-cliente-card\'), this.value, {}, true)">' +
+                        opcionesClientesHtml(idInicial) +
+                    '</select>' +
+                '</div>' +
+                '<div style="text-align:right;">' +
+                    '<div style="font-size:0.78rem;color:#94a3b8;">Total del cliente</div>' +
+                    '<div class="corte-cliente-subtotal" style="font-size:1.18rem;font-weight:800;color:#67e8f9;">$0.00</div>' +
+                '</div>' +
+                '<button type="button" class="btn btn-logout btn-sm" title="Quitar del corte" onclick="this.closest(\'.corte-cliente-card\').remove(); actualizarTotalFinalCorte(); persistirCortesEnSegundoPlano();"><i class="fa-solid fa-trash"></i></button>' +
+            '</div>' +
+            '<div class="corte-servicios-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>' +
+            '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.14);">' +
+                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
+                    '<span style="font-size:0.8rem;font-weight:600;color:#cbd5e1;"><i class="fa-brands fa-whatsapp" style="color:#34d399;"></i> Resumen para WhatsApp</span>' +
+                    '<button type="button" class="btn btn-secondary btn-sm" onclick="copiarTextoWhatsApp(this)"><i class="fa-solid fa-copy"></i> Copiar mensaje</button>' +
+                '</div>' +
+                '<textarea class="corte-wa-texto" rows="4" readonly style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(10,12,28,0.88);border:1px solid rgba(148,163,184,0.24);color:#e2e8f0;font-family:inherit;font-size:0.82rem;resize:vertical;"></textarea>' +
+            '</div>';
+        lista.appendChild(card);
+        renderServiciosDelClienteEnCorte(card, idInicial, prevMap, persistFlag);
+    }
+    window.agregarTarjetaCorteCliente = agregarTarjetaCorteCliente;
+
+    function seleccionarClienteEnCorte(cliId) {
+        activarSeccion('tab-cortes', 'Cortes');
+        agregarTarjetaCorteCliente(cliId, {}, true);
+    }
+    window.seleccionarClienteEnCorte = seleccionarClienteEnCorte;
+
+    function vaciarCortes() {
+        const lista = document.getElementById('cortes-clientes-lista');
+        if (lista) lista.innerHTML = '';
+        try { localStorage.removeItem(STORAGE_CORTES_KEY); } catch (err) {}
+        fetch('/api/cortes_actuales', { method: 'DELETE' }).catch(function () {});
+        actualizarTotalFinalCorte();
+        agregarTarjetaCorteCliente('', {}, false);
+    }
+    window.vaciarCortes = vaciarCortes;
+
+    function descargarCortePDF() {
+        const zona = document.getElementById('tab-cortes');
+        if (!zona || typeof html2canvas === 'undefined' || !window.jspdf) return;
+        html2canvas(zona).then(function (canvas) {
+            const imgData = canvas.toDataURL('image/png');
+            const doc = new window.jspdf.jsPDF();
+            const imgProps = doc.getImageProperties(imgData);
+            const pdfWidth = doc.internal.pageSize.getWidth();
+            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
+            doc.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
+            doc.save('corte_general_clientes.pdf');
+        });
+    }
+    window.descargarCortePDF = descargarCortePDF;
+
+    function inicializarCortesPersistentes() {
+        const guardados = leerCortesGuardadosLocal();
+        if (Array.isArray(guardados) && guardados.length > 0) {
+            guardados.forEach(function (item) {
+                agregarTarjetaCorteCliente(item.cliId || '', item.cantidades || {}, false);
+            });
+        } else {
+            agregarTarjetaCorteCliente('', {}, false);
+        }
+    }
+
+    agregarServicioAlClienteForm('', '');
+    renderClientes();
+    inicializarCortesPersistentes();
+})();
+</script>
 </body>
 </html>

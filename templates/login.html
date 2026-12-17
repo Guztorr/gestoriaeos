@@ -2,22 +2,105 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Login - SISTEMA YAZARETH</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+    <title>Iniciar Sesión - Gestoría Yazareth</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}">
+    <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/fondo.jpeg') }}">
 </head>
 <body>
-    <div class="contenedor-cuadro">
-        <h2>Login</h2>
-        {% if error %}
-        <p class="error">{{ error }}</p>
-        {% endif %}
-        <form action="{{ url_for('login') }}" method="post">
-            <input type="text" name="username" placeholder="Usuario" required autofocus>
-            <input type="password" name="password" placeholder="Contraseña" required>
-            <button type="submit">Entrar</button>
-        </form>
+    <!-- Fondo estático con logo -->
+    <div class="bg-logo-fixed" aria-hidden="true"></div>
+    <div class="aurora-layer" aria-hidden="true">
+        <div class="aurora-orb aurora-orb-1"></div>
+        <div class="aurora-orb aurora-orb-2"></div>
+        <div class="aurora-orb aurora-orb-3"></div>
     </div>
+    <svg class="aurora-waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+            <linearGradient id="borealTop" x1="0%" y1="0%" x2="100%" y2="25%">
+                <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.0" />
+                <stop offset="35%" stop-color="#9333ea" stop-opacity="0.65" />
+                <stop offset="72%" stop-color="#06b6d4" stop-opacity="0.62" />
+                <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.28" />
+            </linearGradient>
+            <linearGradient id="borealTopHighlight" x1="25%" y1="0%" x2="100%" y2="30%">
+                <stop offset="0%" stop-color="#c084fc" stop-opacity="0.0" />
+                <stop offset="55%" stop-color="#e879f9" stop-opacity="0.45" />
+                <stop offset="100%" stop-color="#67e8f9" stop-opacity="0.45" />
+            </linearGradient>
+            <linearGradient id="borealBottomLeft" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.62" />
+                <stop offset="55%" stop-color="#4f46e5" stop-opacity="0.34" />
+                <stop offset="100%" stop-color="#06b6d4" stop-opacity="0.0" />
+            </linearGradient>
+            <linearGradient id="borealBottomRight" x1="0%" y1="100%" x2="100%" y2="10%">
+                <stop offset="0%" stop-color="#6d28d9" stop-opacity="0.12" />
+                <stop offset="58%" stop-color="#a855f7" stop-opacity="0.65" />
+                <stop offset="100%" stop-color="#22d3ee" stop-opacity="0.58" />
+            </linearGradient>
+        </defs>
+
+        <!-- Banda boreal superior derecha -->
+        <path d="M 380 0 C 600 135, 920 35, 1440 120 L 1440 0 Z" fill="url(#borealTop)" />
+        <path d="M 480 0 C 710 105, 990 22, 1440 85 L 1440 0 Z" fill="url(#borealTopHighlight)" />
+
+        <!-- Banda boreal diagonal izquierda / inferior -->
+        <path d="M 190 900 C 260 660, 470 500, 690 360 C 500 540, 390 690, 330 900 Z" fill="url(#borealBottomLeft)" />
+        <path d="M 0 740 C 220 650, 410 780, 620 900 L 0 900 Z" fill="url(#borealBottomLeft)" />
+
+        <!-- Banda boreal inferior derecha -->
+        <path d="M 820 900 C 1030 740, 1230 680, 1440 610 L 1440 900 Z" fill="url(#borealBottomRight)" />
+        <path d="M 920 900 C 1110 775, 1280 720, 1440 660 L 1440 900 Z" fill="url(#borealTopHighlight)" />
+    </svg>
+    <div class="bg-overlay" aria-hidden="true"></div>
+
+    <main class="page-wrapper">
+        <section class="contenedor-cuadro contenedor-login">
+            <header class="brand-header">
+                <div class="brand-logo-circle-lg">
+                    <img src="{{ url_for('static', filename='img/fondo.jpeg') }}" alt="Logo Gestoría Yazareth">
+                </div>
+                <h2 id="titulo">GESTORÍA YAZARETH</h2>
+                <p class="brand-subtitle">Acceso al sistema de gestión</p>
+            </header>
+
+            {% if error %}
+            <div class="error-box" role="alert">
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <span>{{ error }}</span>
+            </div>
+            {% endif %}
+
+            <form class="form-stack" action="{{ url_for('login') }}" method="post">
+                <div class="form-group">
+                    <label for="username">
+                        <i class="fa-solid fa-user"></i> Usuario
+                    </label>
+                    <div class="input-icon-wrap">
+                        <i class="fa-solid fa-user"></i>
+                        <input type="text" id="username" name="username" placeholder="Ingresa tu usuario" required autofocus autocomplete="username">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">
+                        <i class="fa-solid fa-lock"></i> Contraseña
+                    </label>
+                    <div class="input-icon-wrap">
+                        <i class="fa-solid fa-lock"></i>
+                        <input type="password" id="password" name="password" placeholder="Ingresa tu contraseña" required autocomplete="current-password">
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">
+                    <i class="fa-solid fa-right-to-bracket"></i>
+                    <span>Entrar al sistema</span>
+                </button>
+            </form>
+        </section>
+
+        <p class="footer-note">&copy; Gestoría Yazareth &middot; Acceso restringido</p>
+    </main>
 </body>
 </html>

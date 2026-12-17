@@ -1,0 +1,22 @@
+[
+  {
+    "id": "srv-acta",
+    "nombre": "Acta",
+    "costo": 15.0
+  },
+  {
+    "id": "srv-rfc",
+    "nombre": "RFC",
+    "costo": 110.0
+  },
+  {
+    "id": "srv-curp",
+    "nombre": "CURP",
+    "costo": 15.0
+  },
+  {
+    "id": "srv-288090",
+    "nombre": "NSS",
+    "costo": 20.0
+  }
+]
