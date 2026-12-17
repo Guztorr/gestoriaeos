@@ -22,7 +22,17 @@ app.secret_key = os.environ.get("FLASK_SECRET_KEY", "gestoria-yazareth-secret-ke
 
 USERS_FILE = "usuarios.json"
 HISTORY_FILE = "historial.json"
+CLIENTS_FILE = "clientes.json"
+SERVICES_FILE = "servicios.json"
+CORTES_FILE = "cortes_actuales.json"
+CORTES_HISTORIAL_FILE = "cortes_historial.json"
+
 DEFAULT_USER = {"admin": {"password": generate_password_hash("1234"), "role": "admin"}}
+DEFAULT_SERVICES = [
+    {"id": "srv-acta", "nombre": "Acta", "costo": 15.0},
+    {"id": "srv-rfc", "nombre": "RFC", "costo": 110.0},
+    {"id": "srv-curp", "nombre": "CURP", "costo": 15.0},
+]
 
 ESTADOS_LISTA = [
     "AGUASCALIENTES", "BAJA CALIFORNIA", "BAJA CALIFORNIA SUR", "CAMPECHE", "CHIAPAS", "CHIHUAHUA",
@@ -32,28 +42,183 @@ ESTADOS_LISTA = [
     "TAMAULIPAS", "TLAXCALA", "VERACRUZ", "YUCATAN", "ZACATECAS"
 ]
 
-if not os.path.exists(USERS_FILE):
-    with open(USERS_FILE, "w", encoding="utf-8") as f:
-        json.dump(DEFAULT_USER, f, indent=2)
+# =====================================================
+# CONEXIÓN A SUPABASE / POSTGRESQL (RESPALDO LOCAL JSON)
+# =====================================================
+DATABASE_URL = (os.environ.get("DATABASE_URL") or "").strip()
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = "postgresql://" + DATABASE_URL[len("postgres://"):]
 
-CLIENTS_FILE = "clientes.json"
-SERVICES_FILE = "servicios.json"
-DEFAULT_SERVICES = [
-    {"id": "srv-acta", "nombre": "Acta", "costo": 15.0},
-    {"id": "srv-rfc", "nombre": "RFC", "costo": 110.0},
-    {"id": "srv-curp", "nombre": "CURP", "costo": 15.0},
-]
+USE_SUPABASE = False
+psycopg2 = None
+RealDictCursor = None
+PgJson = None
 
-if not os.path.exists(CLIENTS_FILE):
-    with open(CLIENTS_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f, indent=2, ensure_ascii=False)
+if DATABASE_URL:
+    try:
+        import psycopg2 as _psycopg2
+        from psycopg2.extras import RealDictCursor as _RealDictCursor, Json as _PgJson
+        psycopg2 = _psycopg2
+        RealDictCursor = _RealDictCursor
+        PgJson = _PgJson
+        USE_SUPABASE = True
+    except Exception as _exc:
+        print(f"[DB] No se pudo cargar psycopg2 ({_exc}); usando respaldo local JSON.")
+        USE_SUPABASE = False
 
-if not os.path.exists(SERVICES_FILE):
-    with open(SERVICES_FILE, "w", encoding="utf-8") as f:
-        json.dump(DEFAULT_SERVICES, f, indent=2, ensure_ascii=False)
+
+def get_db_conn():
+    if not USE_SUPABASE or not DATABASE_URL:
+        return None
+    if "sslmode=" not in DATABASE_URL and "localhost" not in DATABASE_URL and "127.0.0.1" not in DATABASE_URL:
+        return psycopg2.connect(DATABASE_URL, sslmode="require", connect_timeout=10)
+    return psycopg2.connect(DATABASE_URL, connect_timeout=10)
 
 
+def init_db():
+    global USE_SUPABASE
+    if not USE_SUPABASE:
+        print("[DB] Modo local JSON activo (DATABASE_URL no definido).")
+        return
+    try:
+        with get_db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS usuarios (
+                        username TEXT PRIMARY KEY,
+                        password TEXT NOT NULL,
+                        role TEXT NOT NULL DEFAULT 'empleado',
+                        updated_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS clientes (
+                        id TEXT PRIMARY KEY,
+                        nombre TEXT NOT NULL,
+                        telefono TEXT DEFAULT '',
+                        servicios JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        creado TEXT DEFAULT '',
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS servicios (
+                        id TEXT PRIMARY KEY,
+                        nombre TEXT NOT NULL,
+                        costo DOUBLE PRECISION NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS historial (
+                        id BIGSERIAL PRIMARY KEY,
+                        fecha TEXT,
+                        usuario TEXT,
+                        filename TEXT,
+                        tipo TEXT,
+                        estado TEXT,
+                        identificador TEXT,
+                        folio TEXT,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS cortes_actuales (
+                        id INTEGER PRIMARY KEY CHECK (id = 1),
+                        data JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        updated_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("""
+                    CREATE TABLE IF NOT EXISTS cortes_historial (
+                        id TEXT PRIMARY KEY,
+                        fecha TEXT,
+                        fecha_iso TEXT,
+                        usuario TEXT,
+                        clientes_count INTEGER DEFAULT 0,
+                        total_cobrado DOUBLE PRECISION DEFAULT 0,
+                        total_por_cobrar DOUBLE PRECISION DEFAULT 0,
+                        total_final DOUBLE PRECISION DEFAULT 0,
+                        items JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        created_at TIMESTAMPTZ DEFAULT NOW()
+                    );
+                """)
+                cur.execute("INSERT INTO cortes_actuales (id, data) VALUES (1, '[]'::jsonb) ON CONFLICT (id) DO NOTHING;")
+
+                # Si la tabla usuarios está vacía, insertar usuario inicial admin/1234
+                cur.execute("SELECT COUNT(*) FROM usuarios;")
+                if cur.fetchone()[0] == 0:
+                    cur.execute(
+                        "INSERT INTO usuarios (username, password, role) VALUES (%s, %s, %s) ON CONFLICT (username) DO NOTHING;",
+                        ("admin", generate_password_hash("1234"), "admin")
+                    )
+
+                # Si la tabla servicios está vacía, insertar servicios base
+                cur.execute("SELECT COUNT(*) FROM servicios;")
+                if cur.fetchone()[0] == 0:
+                    for srv in DEFAULT_SERVICES:
+                        cur.execute(
+                            "INSERT INTO servicios (id, nombre, costo) VALUES (%s, %s, %s) ON CONFLICT (id) DO NOTHING;",
+                            (srv["id"], srv["nombre"], srv["costo"])
+                        )
+            conn.commit()
+        print("[DB] Conectado correctamente a Supabase/PostgreSQL.")
+    except Exception as exc:
+        print(f"[DB] Error inicializando Supabase ({exc}). Activando respaldo local JSON.")
+        USE_SUPABASE = False
+
+
+def _ensure_local_files():
+    if not os.path.exists(USERS_FILE):
+        with open(USERS_FILE, "w", encoding="utf-8") as f:
+            json.dump(DEFAULT_USER, f, indent=2, ensure_ascii=False)
+    if not os.path.exists(CLIENTS_FILE):
+        with open(CLIENTS_FILE, "w", encoding="utf-8") as f:
+            json.dump([], f, indent=2, ensure_ascii=False)
+    if not os.path.exists(SERVICES_FILE):
+        with open(SERVICES_FILE, "w", encoding="utf-8") as f:
+            json.dump(DEFAULT_SERVICES, f, indent=2, ensure_ascii=False)
+    if not os.path.exists(CORTES_FILE):
+        with open(CORTES_FILE, "w", encoding="utf-8") as f:
+            json.dump([], f, indent=2, ensure_ascii=False)
+    if not os.path.exists(CORTES_HISTORIAL_FILE):
+        with open(CORTES_HISTORIAL_FILE, "w", encoding="utf-8") as f:
+            json.dump([], f, indent=2, ensure_ascii=False)
+    if not os.path.exists(HISTORY_FILE):
+        with open(HISTORY_FILE, "w", encoding="utf-8") as f:
+            json.dump([], f, indent=2, ensure_ascii=False)
+
+
+_ensure_local_files()
+init_db()
+
+
+def is_password_hash(value):
+    if not isinstance(value, str):
+        return False
+    return value.startswith("pbkdf2:") or value.startswith("scrypt:") or value.startswith("argon2:")
+
+
+# ---------- CLIENTES ----------
 def load_clients():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute("SELECT id, nombre, telefono, servicios, creado FROM clientes ORDER BY created_at DESC;")
+                    rows = cur.fetchall()
+                    return [
+                        {
+                            "id": r["id"],
+                            "nombre": r["nombre"],
+                            "telefono": r.get("telefono") or "",
+                            "servicios": r["servicios"] if isinstance(r.get("servicios"), list) else [],
+                            "creado": r.get("creado") or ""
+                        }
+                        for r in rows
+                    ]
+        except Exception as exc:
+            print(f"[DB] Error load_clients: {exc}")
     try:
         with open(CLIENTS_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -63,11 +228,55 @@ def load_clients():
 
 
 def save_clients(clients):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    keep_ids = [c.get("id") for c in clients if c.get("id")]
+                    if keep_ids:
+                        cur.execute("DELETE FROM clientes WHERE id <> ALL(%s);", (keep_ids,))
+                    else:
+                        cur.execute("DELETE FROM clientes;")
+                    for c in clients:
+                        cur.execute(
+                            """
+                            INSERT INTO clientes (id, nombre, telefono, servicios, creado)
+                            VALUES (%s, %s, %s, %s, %s)
+                            ON CONFLICT (id) DO UPDATE SET
+                                nombre = EXCLUDED.nombre,
+                                telefono = EXCLUDED.telefono,
+                                servicios = EXCLUDED.servicios,
+                                creado = EXCLUDED.creado;
+                            """,
+                            (
+                                c.get("id"),
+                                c.get("nombre", ""),
+                                c.get("telefono", ""),
+                                PgJson(c.get("servicios") if isinstance(c.get("servicios"), list) else []),
+                                c.get("creado", "")
+                            )
+                        )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error save_clients: {exc}")
     with open(CLIENTS_FILE, "w", encoding="utf-8") as f:
         json.dump(clients, f, indent=2, ensure_ascii=False)
 
 
+# ---------- SERVICIOS ----------
 def load_services():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute("SELECT id, nombre, costo FROM servicios ORDER BY created_at ASC;")
+                    return [
+                        {"id": r["id"], "nombre": r["nombre"], "costo": float(r.get("costo") or 0)}
+                        for r in cur.fetchall()
+                    ]
+        except Exception as exc:
+            print(f"[DB] Error load_services: {exc}")
     try:
         with open(SERVICES_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -77,17 +286,47 @@ def load_services():
 
 
 def save_services(services):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    keep_ids = [s.get("id") for s in services if s.get("id")]
+                    if keep_ids:
+                        cur.execute("DELETE FROM servicios WHERE id <> ALL(%s);", (keep_ids,))
+                    else:
+                        cur.execute("DELETE FROM servicios;")
+                    for s in services:
+                        cur.execute(
+                            """
+                            INSERT INTO servicios (id, nombre, costo)
+                            VALUES (%s, %s, %s)
+                            ON CONFLICT (id) DO UPDATE SET
+                                nombre = EXCLUDED.nombre,
+                                costo = EXCLUDED.costo;
+                            """,
+                            (s.get("id"), s.get("nombre", ""), float(s.get("costo") or 0))
+                        )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error save_services: {exc}")
     with open(SERVICES_FILE, "w", encoding="utf-8") as f:
         json.dump(services, f, indent=2, ensure_ascii=False)
 
-CORTES_FILE = "cortes_actuales.json"
 
-if not os.path.exists(CORTES_FILE):
-    with open(CORTES_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f, indent=2, ensure_ascii=False)
-
-
+# ---------- CORTES ACTUALES ----------
 def load_active_cortes():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT data FROM cortes_actuales WHERE id = 1;")
+                    row = cur.fetchone()
+                    if row and isinstance(row[0], list):
+                        return row[0]
+                    return []
+        except Exception as exc:
+            print(f"[DB] Error load_active_cortes: {exc}")
     try:
         with open(CORTES_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -97,17 +336,59 @@ def load_active_cortes():
 
 
 def save_active_cortes(cortes):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO cortes_actuales (id, data, updated_at)
+                        VALUES (1, %s, NOW())
+                        ON CONFLICT (id) DO UPDATE SET
+                            data = EXCLUDED.data,
+                            updated_at = NOW();
+                        """,
+                        (PgJson(cortes if isinstance(cortes, list) else []),)
+                    )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error save_active_cortes: {exc}")
     with open(CORTES_FILE, "w", encoding="utf-8") as f:
         json.dump(cortes, f, indent=2, ensure_ascii=False)
 
-CORTES_HISTORIAL_FILE = "cortes_historial.json"
 
-if not os.path.exists(CORTES_HISTORIAL_FILE):
-    with open(CORTES_HISTORIAL_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f, indent=2, ensure_ascii=False)
-
-
+# ---------- HISTORIAL DE CORTES CERRADOS ----------
 def load_cortes_historial():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        """
+                        SELECT id, fecha, fecha_iso, usuario, clientes_count,
+                               total_cobrado, total_por_cobrar, total_final, items
+                        FROM cortes_historial
+                        ORDER BY created_at DESC
+                        LIMIT 200;
+                        """
+                    )
+                    return [
+                        {
+                            "id": r["id"],
+                            "fecha": r.get("fecha") or "",
+                            "fecha_iso": r.get("fecha_iso") or "",
+                            "usuario": r.get("usuario") or "",
+                            "clientes_count": int(r.get("clientes_count") or 0),
+                            "total_cobrado": float(r.get("total_cobrado") or 0),
+                            "total_por_cobrar": float(r.get("total_por_cobrar") or 0),
+                            "total_final": float(r.get("total_final") or 0),
+                            "items": r["items"] if isinstance(r.get("items"), list) else []
+                        }
+                        for r in cur.fetchall()
+                    ]
+        except Exception as exc:
+            print(f"[DB] Error load_cortes_historial: {exc}")
     try:
         with open(CORTES_HISTORIAL_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -117,21 +398,70 @@ def load_cortes_historial():
 
 
 def save_cortes_historial(items):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    keep_ids = [c.get("id") for c in items if c.get("id")]
+                    if keep_ids:
+                        cur.execute("DELETE FROM cortes_historial WHERE id <> ALL(%s);", (keep_ids,))
+                    else:
+                        cur.execute("DELETE FROM cortes_historial;")
+                    for c in items[:200]:
+                        cur.execute(
+                            """
+                            INSERT INTO cortes_historial (
+                                id, fecha, fecha_iso, usuario, clientes_count,
+                                total_cobrado, total_por_cobrar, total_final, items
+                            )
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                            ON CONFLICT (id) DO UPDATE SET
+                                fecha = EXCLUDED.fecha,
+                                fecha_iso = EXCLUDED.fecha_iso,
+                                usuario = EXCLUDED.usuario,
+                                clientes_count = EXCLUDED.clientes_count,
+                                total_cobrado = EXCLUDED.total_cobrado,
+                                total_por_cobrar = EXCLUDED.total_por_cobrar,
+                                total_final = EXCLUDED.total_final,
+                                items = EXCLUDED.items;
+                            """,
+                            (
+                                c.get("id"),
+                                c.get("fecha", ""),
+                                c.get("fecha_iso", ""),
+                                c.get("usuario", ""),
+                                int(c.get("clientes_count") or 0),
+                                float(c.get("total_cobrado") or 0),
+                                float(c.get("total_por_cobrar") or 0),
+                                float(c.get("total_final") or 0),
+                                PgJson(c.get("items") if isinstance(c.get("items"), list) else [])
+                            )
+                        )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error save_cortes_historial: {exc}")
     with open(CORTES_HISTORIAL_FILE, "w", encoding="utf-8") as f:
         json.dump(items, f, indent=2, ensure_ascii=False)
 
-if not os.path.exists(HISTORY_FILE):
-    with open(HISTORY_FILE, "w", encoding="utf-8") as f:
-        json.dump([], f, indent=2)
 
-
-def is_password_hash(value):
-    if not isinstance(value, str):
-        return False
-    return value.startswith("pbkdf2:") or value.startswith("scrypt:") or value.startswith("argon2:")
-
-
+# ---------- USUARIOS ----------
 def load_users():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute("SELECT username, password, role FROM usuarios;")
+                    normalized = {}
+                    for r in cur.fetchall():
+                        uname = r["username"]
+                        role = (r.get("role") or ("admin" if uname == "admin" else "empleado")).strip().lower()
+                        if role not in ("admin", "empleado"):
+                            role = "empleado"
+                        normalized[uname] = {"password": str(r.get("password") or ""), "role": role}
+                    return normalized
+        except Exception as exc:
+            print(f"[DB] Error load_users: {exc}")
     try:
         with open(USERS_FILE, "r", encoding="utf-8") as f:
             users = json.load(f)
@@ -155,6 +485,33 @@ def load_users():
 
 
 def save_users(users):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    keep_names = list(users.keys())
+                    if keep_names:
+                        cur.execute("DELETE FROM usuarios WHERE username <> ALL(%s);", (keep_names,))
+                    else:
+                        cur.execute("DELETE FROM usuarios;")
+                    for uname, info in users.items():
+                        pw = info.get("password", "") if isinstance(info, dict) else str(info)
+                        role = info.get("role", "empleado") if isinstance(info, dict) else ("admin" if uname == "admin" else "empleado")
+                        cur.execute(
+                            """
+                            INSERT INTO usuarios (username, password, role, updated_at)
+                            VALUES (%s, %s, %s, NOW())
+                            ON CONFLICT (username) DO UPDATE SET
+                                password = EXCLUDED.password,
+                                role = EXCLUDED.role,
+                                updated_at = NOW();
+                            """,
+                            (uname, pw, role)
+                        )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error save_users: {exc}")
     with open(USERS_FILE, "w", encoding="utf-8") as f:
         json.dump(users, f, indent=2, ensure_ascii=False)
 
@@ -182,7 +539,6 @@ def verify_user_password(username, password):
         if check_password_hash(stored_pw, password):
             return True, role
         return False, None
-    # Compatibilidad con contraseñas en texto plano existentes: se migran a hash al iniciar sesión
     if stored_pw == password:
         users[username]["password"] = generate_password_hash(password)
         save_users(users)
@@ -190,7 +546,23 @@ def verify_user_password(username, password):
     return False, None
 
 
+# ---------- HISTORIAL DE PDFs ----------
 def load_history():
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                    cur.execute(
+                        """
+                        SELECT fecha, usuario, filename, tipo, estado, identificador, folio
+                        FROM historial
+                        ORDER BY id DESC
+                        LIMIT 1000;
+                        """
+                    )
+                    return [dict(r) for r in cur.fetchall()]
+        except Exception as exc:
+            print(f"[DB] Error load_history: {exc}")
     try:
         with open(HISTORY_FILE, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -200,6 +572,29 @@ def load_history():
 
 
 def append_history(entry):
+    if USE_SUPABASE:
+        try:
+            with get_db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        INSERT INTO historial (fecha, usuario, filename, tipo, estado, identificador, folio)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s);
+                        """,
+                        (
+                            entry.get("fecha", ""),
+                            entry.get("usuario", ""),
+                            entry.get("filename", ""),
+                            entry.get("tipo", ""),
+                            entry.get("estado", ""),
+                            entry.get("identificador", ""),
+                            entry.get("folio", "")
+                        )
+                    )
+                conn.commit()
+            return
+        except Exception as exc:
+            print(f"[DB] Error append_history: {exc}")
     history = load_history()
     history.insert(0, entry)
     history = history[:1000]
@@ -1114,6 +1509,17 @@ def merge_pdfs():
         as_attachment=True,
         download_name='pdf_combinados.zip'
     )
+
+
+
+@app.route('/api/db_status', methods=['GET'])
+def api_db_status():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
+    return jsonify({
+        "engine": "supabase_postgres" if USE_SUPABASE else "local_json",
+        "database_url_configured": bool(DATABASE_URL)
+    })
 
 
 if __name__ == '__main__':
