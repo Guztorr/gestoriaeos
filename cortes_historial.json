@@ -1,0 +1,746 @@
+[
+  {
+    "id": "corte-20261217172809-707",
+    "fecha": "17/12/2026 17:28",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 1,
+    "total_cobrado": 0.0,
+    "total_por_cobrar": 590.0,
+    "total_final": 590.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 25,
+            "subtotal": 50
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 2,
+            "costo": 110,
+            "subtotal": 220
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 2,
+            "costo": 50,
+            "subtotal": 100
+          }
+        ],
+        "subtotal": 590.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 590.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217172724-634",
+    "fecha": "17/12/2026 17:27",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 1,
+    "total_cobrado": 940.0,
+    "total_por_cobrar": 0.0,
+    "total_final": 940.0,
+    "items": [
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 22,
+            "costo": 15,
+            "subtotal": 330
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHOHABIENCIA",
+            "cantidad": 22,
+            "costo": 20,
+            "subtotal": 440
+          }
+        ],
+        "subtotal": 940.0,
+        "estado_pago": "pagado",
+        "anticipo": 0.0,
+        "cobrado": 940.0,
+        "por_cobrar": 0.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217172701-852",
+    "fecha": "17/12/2026 17:27",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 1,
+    "total_cobrado": 540.0,
+    "total_por_cobrar": 0.0,
+    "total_final": 540.0,
+    "items": [
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 22,
+            "costo": 15,
+            "subtotal": 330
+          },
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          }
+        ],
+        "subtotal": 540.0,
+        "estado_pago": "pagado",
+        "anticipo": 0.0,
+        "cobrado": 540.0,
+        "por_cobrar": 0.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217172106-188",
+    "fecha": "17/12/2026 17:21",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 2,
+    "total_cobrado": 1240.0,
+    "total_por_cobrar": 0.0,
+    "total_final": 1240.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 25,
+            "subtotal": 50
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 2,
+            "costo": 110,
+            "subtotal": 220
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 2,
+            "costo": 50,
+            "subtotal": 100
+          }
+        ],
+        "subtotal": 590.0,
+        "estado_pago": "pagado",
+        "anticipo": 0.0,
+        "cobrado": 590.0,
+        "por_cobrar": 0.0
+      },
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 22,
+            "costo": 20,
+            "subtotal": 440
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHOHABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          }
+        ],
+        "subtotal": 650.0,
+        "estado_pago": "pagado",
+        "anticipo": 0.0,
+        "cobrado": 650.0,
+        "por_cobrar": 0.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217171933-652",
+    "fecha": "17/12/2026 17:19",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 2,
+    "total_cobrado": 0.0,
+    "total_por_cobrar": 1240.0,
+    "total_final": 1240.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 25,
+            "subtotal": 50
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 2,
+            "costo": 110,
+            "subtotal": 220
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 2,
+            "costo": 50,
+            "subtotal": 100
+          }
+        ],
+        "subtotal": 590.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 590.0
+      },
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 22,
+            "costo": 20,
+            "subtotal": 440
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHOHABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          }
+        ],
+        "subtotal": 650.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 650.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217171107-571",
+    "fecha": "17/12/2026 17:11",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 2,
+    "total_cobrado": 0.0,
+    "total_por_cobrar": 1320.0,
+    "total_final": 1320.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 20,
+            "costo": 25,
+            "subtotal": 500
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 2,
+            "costo": 110,
+            "subtotal": 220
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 2,
+            "costo": 50,
+            "subtotal": 100
+          }
+        ],
+        "subtotal": 1040.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 1040.0
+      },
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHOHABIENCIA",
+            "cantidad": 2,
+            "costo": 20,
+            "subtotal": 40
+          }
+        ],
+        "subtotal": 280.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 280.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217171015-201",
+    "fecha": "17/12/2026 17:10",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 2,
+    "total_cobrado": 0.0,
+    "total_por_cobrar": 1245.0,
+    "total_final": 1245.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 1,
+            "costo": 25,
+            "subtotal": 25
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 3,
+            "costo": 110,
+            "subtotal": 330
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 3,
+            "costo": 15,
+            "subtotal": 45
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 3,
+            "costo": 35,
+            "subtotal": 105
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 3,
+            "costo": 50,
+            "subtotal": 150
+          }
+        ],
+        "subtotal": 835.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 835.0
+      },
+      {
+        "cliente": "ELISA",
+        "telefono": "9641152486",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC CLON",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "RFC IDCIF",
+            "cantidad": 3,
+            "costo": 15,
+            "subtotal": 45
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 4,
+            "costo": 20,
+            "subtotal": 80
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 3,
+            "costo": 35,
+            "subtotal": 105
+          },
+          {
+            "nombre": "NO DERECHOHABIENCIA",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          }
+        ],
+        "subtotal": 410.0,
+        "estado_pago": "pendiente",
+        "anticipo": 0.0,
+        "cobrado": 0.0,
+        "por_cobrar": 410.0
+      }
+    ]
+  },
+  {
+    "id": "corte-20261217164704-834",
+    "fecha": "17/12/2026 16:47",
+    "fecha_iso": "2026-12-17",
+    "usuario": "admin",
+    "clientes_count": 1,
+    "total_cobrado": 725.0,
+    "total_por_cobrar": 0.0,
+    "total_final": 725.0,
+    "items": [
+      {
+        "cliente": "ENRIQUE",
+        "telefono": "",
+        "servicios": [
+          {
+            "nombre": "ACTAS",
+            "cantidad": 3,
+            "costo": 25,
+            "subtotal": 75
+          },
+          {
+            "nombre": "RFC",
+            "cantidad": 2,
+            "costo": 110,
+            "subtotal": 220
+          },
+          {
+            "nombre": "NSS",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "CFE",
+            "cantidad": 2,
+            "costo": 15,
+            "subtotal": 30
+          },
+          {
+            "nombre": "VIGENCIA",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "SEMANAS",
+            "cantidad": 2,
+            "costo": 35,
+            "subtotal": 70
+          },
+          {
+            "nombre": "NO DERECHO HABIENCIA",
+            "cantidad": 3,
+            "costo": 20,
+            "subtotal": 60
+          },
+          {
+            "nombre": "RESET INFONAVIT",
+            "cantidad": 3,
+            "costo": 50,
+            "subtotal": 150
+          }
+        ],
+        "subtotal": 725.0,
+        "estado_pago": "pagado",
+        "anticipo": 0.0,
+        "cobrado": 725.0,
+        "por_cobrar": 0.0
+      }
+    ]
+  }
+]

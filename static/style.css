@@ -960,3 +960,376 @@ table.data-table tr:last-child td { border-bottom: none; }
         border-radius: 20px;
     }
 }
+
+/* =====================================================
+   DASHBOARD KPIs, GRÁFICAS, FILTROS Y ESTADOS DE PAGO
+   ===================================================== */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 18px;
+}
+
+.kpi-card {
+    background: var(--card-inner);
+    border: 1px solid rgba(139, 92, 246, 0.28);
+    border-radius: 16px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.kpi-label i {
+    color: var(--accent-cyan);
+}
+
+.kpi-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: #f8fafc;
+    letter-spacing: -0.3px;
+}
+
+.kpi-sub {
+    font-size: 0.74rem;
+    color: #94a3b8;
+}
+
+.kpi-card-ok .kpi-value { color: #6ee7b7; }
+.kpi-card-warn .kpi-value { color: #fcd34d; }
+.kpi-card-cyan .kpi-value { color: #67e8f9; }
+
+.charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 18px;
+}
+
+.chart-box {
+    background: var(--card-inner);
+    border: 1px solid rgba(139, 92, 246, 0.22);
+    border-radius: 16px;
+    padding: 16px 18px;
+    min-height: 270px;
+    display: flex;
+    flex-direction: column;
+}
+
+.chart-canvas-wrap {
+    position: relative;
+    flex: 1;
+    min-height: 210px;
+}
+
+.filter-bar {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr auto;
+    gap: 10px;
+    margin-bottom: 14px;
+    align-items: end;
+}
+
+.corte-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.corte-sum-box {
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: rgba(15, 13, 35, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.corte-sum-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+
+.corte-sum-val {
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+}
+
+.filter-pill {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    background: rgba(12, 18, 38, 0.72);
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.filter-pill.active,
+.filter-pill:hover {
+    background: rgba(6, 182, 212, 0.22);
+    border-color: rgba(103, 232, 249, 0.75);
+    color: #ffffff;
+}
+
+.btn-wa {
+    color: #ffffff;
+    background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.28);
+}
+
+.btn-wa:hover {
+    filter: brightness(1.08);
+}
+
+.btn-ticket {
+    color: #fef3c7;
+    background: rgba(245, 158, 11, 0.18);
+    border: 1px solid rgba(245, 158, 11, 0.42);
+}
+
+.btn-ticket:hover {
+    background: rgba(245, 158, 11, 0.32);
+    color: #ffffff;
+}
+
+.badge-pendiente {
+    background: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+}
+
+.badge-anticipo {
+    background: rgba(245, 158, 11, 0.2);
+    color: #fcd34d;
+}
+
+.badge-pagado {
+    background: rgba(16, 185, 129, 0.2);
+    color: #6ee7b7;
+}
+
+@media (max-width: 980px) {
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .charts-grid { grid-template-columns: 1fr; }
+    .filter-bar { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 580px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .corte-summary-grid { grid-template-columns: 1fr; }
+    .filter-bar { grid-template-columns: 1fr; }
+}
+
+/* =====================================================
+   MEJORAS EN PÍLDORAS DE FILTRO (CORTES)
+   ===================================================== */
+.filter-pill {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 98px;
+    padding: 9px 16px;
+    border-radius: 14px;
+    line-height: 1.15;
+    text-align: center;
+}
+
+.filter-pill.active {
+    background: linear-gradient(135deg, rgba(139, 92, 246, 0.72), rgba(6, 182, 212, 0.52));
+    border-color: rgba(103, 232, 249, 0.85);
+    color: #ffffff;
+    box-shadow: 0 0 16px rgba(34, 211, 238, 0.28);
+}
+
+.pill-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.14);
+    color: #f8fafc;
+}
+
+.filter-pill.active .pill-count {
+    background: rgba(255, 255, 255, 0.26);
+}
+
+.filter-status-text {
+    font-size: 0.8rem;
+    color: #94a3b8;
+    margin: -4px 0 12px 2px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.filter-status-text i {
+    color: var(--accent-cyan);
+}
+
+/* =====================================================
+   MODAL PROFESIONAL CENTRADO (AVISOS / ERRORES / CONFIRMAR)
+   ===================================================== */
+.sys-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    background: rgba(4, 3, 14, 0.78);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.sys-modal-backdrop.open {
+    display: flex;
+    animation: sysFadeIn 0.18s ease-out;
+}
+
+.sys-modal-dialog {
+    position: relative;
+    width: 100%;
+    max-width: 430px;
+    background: linear-gradient(160deg, rgba(20, 16, 46, 0.96) 0%, rgba(11, 10, 28, 0.98) 100%);
+    border: 1px solid rgba(139, 92, 246, 0.45);
+    border-radius: 22px;
+    padding: 28px 26px 24px;
+    text-align: center;
+    box-shadow:
+        0 28px 70px rgba(0, 0, 0, 0.82),
+        0 0 38px rgba(139, 92, 246, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    animation: sysModalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    overflow: hidden;
+}
+
+.sys-modal-dialog::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 16%;
+    right: 16%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.95), rgba(34, 211, 238, 0.95), transparent);
+}
+
+.sys-modal-dialog.tipo-error { border-color: rgba(239, 68, 68, 0.55); }
+.sys-modal-dialog.tipo-error::before {
+    background: linear-gradient(90deg, transparent, rgba(239, 68, 68, 0.95), rgba(248, 113, 113, 0.9), transparent);
+}
+
+.sys-modal-dialog.tipo-warning { border-color: rgba(245, 158, 11, 0.55); }
+.sys-modal-dialog.tipo-warning::before {
+    background: linear-gradient(90deg, transparent, rgba(245, 158, 11, 0.95), rgba(252, 211, 77, 0.9), transparent);
+}
+
+.sys-modal-dialog.tipo-success { border-color: rgba(16, 185, 129, 0.55); }
+.sys-modal-dialog.tipo-success::before {
+    background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.95), rgba(110, 231, 183, 0.9), transparent);
+}
+
+.sys-modal-icon {
+    width: 60px;
+    height: 60px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.7rem;
+    background: rgba(6, 182, 212, 0.16);
+    color: #67e8f9;
+    border: 1px solid rgba(6, 182, 212, 0.35);
+}
+
+.sys-modal-dialog.tipo-error .sys-modal-icon {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.4);
+}
+
+.sys-modal-dialog.tipo-warning .sys-modal-icon {
+    background: rgba(245, 158, 11, 0.16);
+    color: #fcd34d;
+    border-color: rgba(245, 158, 11, 0.42);
+}
+
+.sys-modal-dialog.tipo-success .sys-modal-icon {
+    background: rgba(16, 185, 129, 0.16);
+    color: #6ee7b7;
+    border-color: rgba(16, 185, 129, 0.4);
+}
+
+.sys-modal-title {
+    font-size: 1.16rem;
+    font-weight: 800;
+    color: #f8fafc;
+    margin-bottom: 8px;
+}
+
+.sys-modal-message {
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: #cbd5e1;
+    margin-bottom: 22px;
+    white-space: pre-line;
+    word-break: break-word;
+}
+
+.sys-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.sys-modal-actions .btn {
+    min-width: 120px;
+    padding: 11px 18px;
+    font-size: 0.9rem;
+}
+
+@keyframes sysFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes sysModalPop {
+    from { opacity: 0; transform: scale(0.92) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+}

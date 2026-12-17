@@ -100,6 +100,26 @@ def save_active_cortes(cortes):
     with open(CORTES_FILE, "w", encoding="utf-8") as f:
         json.dump(cortes, f, indent=2, ensure_ascii=False)
 
+CORTES_HISTORIAL_FILE = "cortes_historial.json"
+
+if not os.path.exists(CORTES_HISTORIAL_FILE):
+    with open(CORTES_HISTORIAL_FILE, "w", encoding="utf-8") as f:
+        json.dump([], f, indent=2, ensure_ascii=False)
+
+
+def load_cortes_historial():
+    try:
+        with open(CORTES_HISTORIAL_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_cortes_historial(items):
+    with open(CORTES_HISTORIAL_FILE, "w", encoding="utf-8") as f:
+        json.dump(items, f, indent=2, ensure_ascii=False)
+
 if not os.path.exists(HISTORY_FILE):
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump([], f, indent=2)
@@ -182,7 +202,7 @@ def load_history():
 def append_history(entry):
     history = load_history()
     history.insert(0, entry)
-    history = history[:100]
+    history = history[:1000]
     with open(HISTORY_FILE, "w", encoding="utf-8") as f:
         json.dump(history, f, indent=2, ensure_ascii=False)
 
@@ -215,6 +235,23 @@ def _seccion_superior_acta(texto):
         if idx != -1:
             return texto[:idx]
     return texto
+
+
+def intentar_ocr_pdf(pdf_bytes):
+    """Respaldo OCR opcional si el servidor tiene pytesseract y PyMuPDF instalados."""
+    try:
+        import fitz
+        import pytesseract
+        from PIL import Image
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+        if len(doc) == 0:
+            return ""
+        page = doc[0]
+        pix = page.get_pixmap(dpi=200)
+        img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+        return pytesseract.image_to_string(img, lang="spa+eng") or ""
+    except Exception:
+        return ""
 
 
 def _extraer_curp_limpia(texto):
@@ -455,10 +492,11 @@ def index():
         {"username": u, "role": info.get("role", "empleado")}
         for u, info in sorted(users_data.items(), key=lambda x: (0 if x[1].get("role") == "admin" else 1, x[0].lower()))
     ]
-    history = load_history()[:30]
+    history = load_history()[:1000]
     clients = load_clients() if is_admin else []
     services = load_services() if is_admin else []
     active_cortes = load_active_cortes() if is_admin else []
+    cortes_historial = load_cortes_historial()[:100] if is_admin else []
     return render_template(
         "index.html",
         username=username,
@@ -470,6 +508,7 @@ def index():
         clients=clients,
         services=services,
         active_cortes=active_cortes,
+        cortes_historial=cortes_historial,
         mensaje_admin=request.args.get('msg'),
         tipo_msg=request.args.get('tipo_msg', 'info')
     )
@@ -491,6 +530,189 @@ def api_cortes_actuales():
     save_active_cortes(cortes)
     return jsonify({"cortes": cortes})
 
+@app.route('/api/cortes_historial', methods=['GET', 'POST'])
+def api_cortes_historial():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
+    if request.method == 'GET':
+        return jsonify({"cortes_historial": load_cortes_historial()[:100]})
+
+    data = request.get_json(silent=True) or {}
+    items = data.get('items')
+    if not isinstance(items, list) or len(items) == 0:
+        return jsonify({"error": "No hay clientes con servicios para archivar en el corte."}), 400
+
+    total_cobrado = 0.0
+    total_por_cobrar = 0.0
+    total_final = 0.0
+    clean_items = []
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        subtotal = round(max(0.0, float(it.get('subtotal', 0) or 0)), 2)
+        estado_pago = (it.get('estado_pago') or 'pendiente').strip().lower()
+        if estado_pago not in ('pendiente', 'anticipo', 'pagado'):
+            estado_pago = 'pendiente'
+        anticipo = round(max(0.0, float(it.get('anticipo', 0) or 0)), 2)
+        if estado_pago == 'pagado':
+            cobrado_it = subtotal
+            pendiente_it = 0.0
+        elif estado_pago == 'anticipo':
+            cobrado_it = min(subtotal, anticipo)
+            pendiente_it = round(max(0.0, subtotal - cobrado_it), 2)
+        else:
+            cobrado_it = 0.0
+            pendiente_it = subtotal
+
+        total_cobrado += cobrado_it
+        total_por_cobrar += pendiente_it
+        total_final += subtotal
+
+        clean_items.append({
+            "cliente": (it.get('cliente') or 'Cliente').strip(),
+            "telefono": (it.get('telefono') or '').strip(),
+            "servicios": it.get('servicios') if isinstance(it.get('servicios'), list) else [],
+            "subtotal": subtotal,
+            "estado_pago": estado_pago,
+            "anticipo": anticipo,
+            "cobrado": round(cobrado_it, 2),
+            "por_cobrar": round(pendiente_it, 2)
+        })
+
+    ahora = datetime.now()
+    registro = {
+        "id": f"corte-{ahora.strftime('%Y%m%d%H%M%S')}-{random.randint(100, 999)}",
+        "fecha": ahora.strftime("%d/%m/%Y %H:%M"),
+        "fecha_iso": ahora.strftime("%Y-%m-%d"),
+        "usuario": session.get('username', 'admin'),
+        "clientes_count": len(clean_items),
+        "total_cobrado": round(total_cobrado, 2),
+        "total_por_cobrar": round(total_por_cobrar, 2),
+        "total_final": round(total_final, 2),
+        "items": clean_items
+    }
+    hist = load_cortes_historial()
+    hist.insert(0, registro)
+    hist = hist[:200]
+    save_cortes_historial(hist)
+    return jsonify({"corte": registro, "cortes_historial": hist[:100]}), 201
+
+
+@app.route('/api/cortes_historial/<corte_id>', methods=['DELETE'])
+def api_eliminar_corte_historial(corte_id):
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
+    hist = [c for c in load_cortes_historial() if c.get('id') != corte_id]
+    save_cortes_historial(hist)
+    return jsonify({"cortes_historial": hist[:100]})
+
+
+@app.route('/api/dashboard', methods=['GET'])
+def api_dashboard():
+    if not is_current_admin():
+        return jsonify({"error": "No autorizado"}), 403
+
+    ahora = datetime.now()
+    hoy_str = ahora.strftime("%d/%m/%Y")
+    mes_str = ahora.strftime("/%m/%Y")
+    hoy_iso = ahora.strftime("%Y-%m-%d")
+    mes_iso = ahora.strftime("%Y-%m")
+
+    history = load_history()
+    cortes_hist = load_cortes_historial()
+    active_cortes = load_active_cortes()
+    clients_map = {c.get('id'): c for c in load_clients()}
+
+    pdfs_hoy = 0
+    pdfs_mes = 0
+    pdfs_por_empleado = {}
+    for h in history:
+        f_txt = str(h.get('fecha') or '')
+        if f_txt.startswith(hoy_str):
+            pdfs_hoy += 1
+        if mes_str in f_txt:
+            pdfs_mes += 1
+        u = str(h.get('usuario') or 'Desconocido')
+        pdfs_por_empleado[u] = pdfs_por_empleado.get(u, 0) + 1
+
+    cobrado_hoy = 0.0
+    cobrado_mes = 0.0
+    por_cobrar_cerrados = 0.0
+    servicios_stats = {}
+    clientes_stats = {}
+
+    for c in cortes_hist:
+        f_iso = str(c.get('fecha_iso') or '')
+        if f_iso == hoy_iso:
+            cobrado_hoy += float(c.get('total_cobrado', 0) or 0)
+        if f_iso.startswith(mes_iso):
+            cobrado_mes += float(c.get('total_cobrado', 0) or 0)
+        por_cobrar_cerrados += float(c.get('total_por_cobrar', 0) or 0)
+
+        for it in (c.get('items') or []):
+            cli_name = str(it.get('cliente') or 'Cliente')
+            sub = float(it.get('subtotal', 0) or 0)
+            if cli_name not in clientes_stats:
+                clientes_stats[cli_name] = {"nombre": cli_name, "total": 0.0, "operaciones": 0}
+            clientes_stats[cli_name]["total"] += sub
+            clientes_stats[cli_name]["operaciones"] += 1
+
+            for srv in (it.get('servicios') or []):
+                s_name = str(srv.get('nombre') or 'Servicio')
+                s_cant = int(srv.get('cantidad', 0) or 0)
+                s_tot = float(srv.get('subtotal', 0) or 0)
+                if s_name not in servicios_stats:
+                    servicios_stats[s_name] = {"nombre": s_name, "cantidad": 0, "total": 0.0}
+                servicios_stats[s_name]["cantidad"] += s_cant
+                servicios_stats[s_name]["total"] += s_tot
+
+    por_cobrar_actual = 0.0
+    for card in active_cortes:
+        if not isinstance(card, dict):
+            continue
+        cli = clients_map.get(card.get('cliId'))
+        if not cli:
+            continue
+        cantidades = card.get('cantidades') or {}
+        subtotal = 0.0
+        for s in (cli.get('servicios') or []):
+            cant = max(0, int(cantidades.get(s.get('nombre'), 0) or 0))
+            subtotal += float(s.get('costo', 0) or 0) * cant
+        estado = (card.get('estado_pago') or 'pendiente').lower()
+        anticipo = max(0.0, float(card.get('anticipo', 0) or 0))
+        if estado == 'pagado':
+            continue
+        elif estado == 'anticipo':
+            por_cobrar_actual += max(0.0, subtotal - min(subtotal, anticipo))
+        else:
+            por_cobrar_actual += subtotal
+
+    emp_list = sorted(
+        [{"usuario": k, "cantidad": v} for k, v in pdfs_por_empleado.items()],
+        key=lambda x: x["cantidad"], reverse=True
+    )
+    srv_list = sorted(
+        [{"nombre": v["nombre"], "cantidad": v["cantidad"], "total": round(v["total"], 2)} for v in servicios_stats.values()],
+        key=lambda x: (x["total"], x["cantidad"]), reverse=True
+    )[:8]
+    cli_list = sorted(
+        [{"nombre": v["nombre"], "total": round(v["total"], 2), "operaciones": v["operaciones"]} for v in clientes_stats.values()],
+        key=lambda x: x["total"], reverse=True
+    )[:8]
+
+    return jsonify({
+        "cobrado_hoy": round(cobrado_hoy, 2),
+        "cobrado_mes": round(cobrado_mes, 2),
+        "por_cobrar_actual": round(por_cobrar_actual, 2),
+        "por_cobrar_cerrados": round(por_cobrar_cerrados, 2),
+        "pdfs_hoy": pdfs_hoy,
+        "pdfs_mes": pdfs_mes,
+        "pdfs_total": len(history),
+        "pdfs_por_empleado": emp_list,
+        "servicios_top": srv_list,
+        "clientes_top": cli_list
+    })
+
 
 @app.route('/api/clientes', methods=['GET', 'POST'])
 def api_clientes():
@@ -500,6 +722,7 @@ def api_clientes():
         return jsonify({"clients": load_clients()})
     data = request.get_json(silent=True) or {}
     nombre = (data.get('nombre') or '').strip()
+    telefono = re.sub(r'[^0-9+]', '', str(data.get('telefono') or '').strip())
     if not nombre:
         return jsonify({"error": "El nombre del cliente es obligatorio."}), 400
 
@@ -527,6 +750,7 @@ def api_clientes():
         for c in clients:
             if c.get('id') == cli_id:
                 c['nombre'] = nombre
+                c['telefono'] = telefono
                 c['servicios'] = servicios_limpios
                 actualizado = True
                 break
@@ -535,6 +759,7 @@ def api_clientes():
         nuevo = {
             "id": f"cli-{random.randint(100000, 999999)}",
             "nombre": nombre,
+            "telefono": telefono,
             "servicios": servicios_limpios,
             "creado": datetime.now().strftime("%d/%m/%Y %H:%M")
         }
@@ -677,7 +902,7 @@ def eliminar_usuario():
 
 @app.route('/api/historial', methods=['GET'])
 def api_historial():
-    return jsonify({"history": load_history()[:30]})
+    return jsonify({"history": load_history()[:1000]})
 
 
 @app.route('/merge_pdfs', methods=['POST'])
@@ -700,7 +925,8 @@ def merge_pdfs():
             continue
 
         try:
-            original_pdf_reader = PdfReader(original_file)
+            raw_pdf_bytes = original_file.read()
+            original_pdf_reader = PdfReader(io.BytesIO(raw_pdf_bytes))
         except Exception as exc:
             detalles.append({
                 "original": original_file.filename,
@@ -724,7 +950,12 @@ def merge_pdfs():
         warnings = []
 
         if len(texto_pagina.strip()) < 20:
-            warnings.append("El PDF parece escaneado o sin texto seleccionable; se recomienda usar selector manual.")
+            texto_ocr = intentar_ocr_pdf(raw_pdf_bytes)
+            if len(texto_ocr.strip()) >= 20:
+                texto_pagina = texto_ocr
+                warnings.append("Texto extraído mediante OCR automático; verifica el tipo y estado.")
+            else:
+                warnings.append("El PDF parece escaneado o sin texto seleccionable; se recomienda usar selector manual.")
 
         if tipo_manual in ('nacimiento', 'matrimonio', 'defuncion', 'divorcio'):
             tipo_doc = tipo_manual
@@ -804,6 +1035,15 @@ def merge_pdfs():
         nombre_salida, _ = construir_nombre_descarga(original_file.filename, texto_pagina, tipo_doc)
         abreviatura = obtener_abreviatura_acta(tipo_doc)
 
+        # Control de duplicados del mismo día
+        id_check = curp_estricta or cadena_digital
+        hoy_prefijo = datetime.now().strftime("%d/%m/%Y")
+        if id_check:
+            for prev_h in load_history():
+                if str(prev_h.get("identificador") or "") == id_check and str(prev_h.get("fecha") or "").startswith(hoy_prefijo):
+                    warnings.append(f"Duplicado: {id_check} ya fue procesado hoy ({prev_h.get('fecha')} por {prev_h.get('usuario')}).")
+                    break
+
         detalle = {
             "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"),
             "usuario": usuario_actual,
@@ -850,7 +1090,7 @@ def merge_pdfs():
         return jsonify({
             "files": payload,
             "detalles": detalles,
-            "history": load_history()[:30]
+            "history": load_history()[:1000]
         })
 
     if len(processed_files) == 1:

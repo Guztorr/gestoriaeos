@@ -5,10 +5,94 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
     <title>Gestoría Yazareth - Sistema de Marcos</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=23">
     <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='img/fondo.jpeg') }}">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <style>
+        /* Estilos críticos: filtros apilados y modal centrado profesional */
+        .filter-pills {
+            display: flex !important;
+            flex-wrap: wrap !important;
+            gap: 10px !important;
+            margin-bottom: 14px !important;
+        }
+        .filter-pill {
+            display: inline-flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 4px !important;
+            min-width: 98px !important;
+            padding: 9px 16px !important;
+            border-radius: 14px !important;
+            line-height: 1.15 !important;
+            text-align: center !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            background: rgba(12, 18, 38, 0.78) !important;
+            color: #cbd5e1 !important;
+            font-size: 0.84rem !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            transition: all 0.18s ease !important;
+        }
+        .filter-pill.active,
+        .filter-pill:hover {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.72), rgba(6, 182, 212, 0.52)) !important;
+            border-color: rgba(103, 232, 249, 0.85) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 16px rgba(34, 211, 238, 0.28) !important;
+        }
+        .filter-pill .pill-count {
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            min-width: 24px !important;
+            height: 20px !important;
+            padding: 0 7px !important;
+            border-radius: 999px !important;
+            font-size: 0.74rem !important;
+            font-weight: 800 !important;
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #67e8f9 !important;
+        }
+        .filter-pill.active .pill-count {
+            background: rgba(255, 255, 255, 0.24) !important;
+            color: #ffffff !important;
+        }
+        .sys-modal-backdrop {
+            position: fixed !important;
+            inset: 0 !important;
+            top: 0 !important;
+            left: 0 !important;
+            right: 0 !important;
+            bottom: 0 !important;
+            z-index: 99999 !important;
+            background: rgba(4, 3, 14, 0.78) !important;
+            backdrop-filter: blur(8px) !important;
+            -webkit-backdrop-filter: blur(8px) !important;
+            display: none !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding: 20px !important;
+        }
+        .sys-modal-backdrop.open {
+            display: flex !important;
+        }
+        .sys-modal-dialog {
+            position: relative !important;
+            width: 100% !important;
+            max-width: 430px !important;
+            margin: auto !important;
+            background: linear-gradient(160deg, rgba(20, 16, 46, 0.97) 0%, rgba(11, 10, 28, 0.99) 100%) !important;
+            border: 1px solid rgba(139, 92, 246, 0.5) !important;
+            border-radius: 22px !important;
+            padding: 28px 26px 24px !important;
+            text-align: center !important;
+            box-shadow: 0 28px 70px rgba(0, 0, 0, 0.85), 0 0 38px rgba(139, 92, 246, 0.24) !important;
+        }
+    </style>
 </head>
 <body>
     <div class="bg-logo-fixed" aria-hidden="true"></div>
@@ -74,6 +158,11 @@
             <div>
                 <div class="sidebar-label">Secciones</div>
                 <nav class="sidebar-nav">
+                    {% if is_admin %}
+                    <button type="button" class="nav-item-btn" data-tab="tab-dashboard" data-label="Dashboard">
+                        <i class="fa-solid fa-chart-line"></i><span>Dashboard</span>
+                    </button>
+                    {% endif %}
                     <button type="button" class="nav-item-btn active" data-tab="tab-procesar" data-label="Procesar PDFs">
                         <i class="fa-solid fa-file-pdf"></i><span>Procesar PDFs</span>
                     </button>
@@ -128,6 +217,79 @@
                 <div class="alert-box {{ 'error-box' if tipo_msg == 'error' else 'success-box' }}" role="alert">
                     <i class="fa-solid {{ 'fa-circle-exclamation' if tipo_msg == 'error' else 'fa-circle-check' }}"></i>
                     <span>{{ mensaje_admin }}</span>
+                </div>
+                {% endif %}
+
+                {% if is_admin %}
+                <!-- PANEL 0: DASHBOARD -->
+                <div class="tab-panel" id="tab-dashboard">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap;">
+                        <div>
+                            <h3 class="section-title" style="margin-bottom:2px;">
+                                <i class="fa-solid fa-chart-line"></i> Resumen ejecutivo
+                            </h3>
+                            <p class="brand-subtitle">Métricas de ingresos, productividad por empleado y servicios más solicitados</p>
+                        </div>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="cargarDashboard()">
+                            <i class="fa-solid fa-rotate"></i> Actualizar métricas
+                        </button>
+                    </div>
+
+                    <div class="kpi-grid">
+                        <div class="kpi-card kpi-card-ok">
+                            <span class="kpi-label"><i class="fa-solid fa-circle-dollar-to-slot"></i> Cobrado hoy</span>
+                            <span class="kpi-value" id="kpi-cobrado-hoy">$0.00</span>
+                            <span class="kpi-sub">Cortes cerrados del día</span>
+                        </div>
+                        <div class="kpi-card kpi-card-cyan">
+                            <span class="kpi-label"><i class="fa-solid fa-calendar-check"></i> Cobrado en el mes</span>
+                            <span class="kpi-value" id="kpi-cobrado-mes">$0.00</span>
+                            <span class="kpi-sub">Cortes cerrados del mes</span>
+                        </div>
+                        <div class="kpi-card kpi-card-warn">
+                            <span class="kpi-label"><i class="fa-solid fa-hourglass-half"></i> Por cobrar</span>
+                            <span class="kpi-value" id="kpi-por-cobrar">$0.00</span>
+                            <span class="kpi-sub" id="kpi-por-cobrar-sub">Corte abierto actual</span>
+                        </div>
+                        <div class="kpi-card">
+                            <span class="kpi-label"><i class="fa-solid fa-file-pdf"></i> PDFs procesados</span>
+                            <span class="kpi-value" id="kpi-pdfs-hoy">0</span>
+                            <span class="kpi-sub" id="kpi-pdfs-mes">0 en el mes</span>
+                        </div>
+                    </div>
+
+                    <div class="charts-grid">
+                        <div class="chart-box">
+                            <h4 class="section-title"><i class="fa-solid fa-user-check"></i> PDFs procesados por empleado</h4>
+                            <div class="chart-canvas-wrap">
+                                <canvas id="chart-empleados"></canvas>
+                            </div>
+                        </div>
+                        <div class="chart-box">
+                            <h4 class="section-title"><i class="fa-solid fa-fire"></i> Servicios más vendidos</h4>
+                            <div class="chart-canvas-wrap">
+                                <canvas id="chart-servicios"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-card" style="margin-top:0;">
+                        <h4 class="section-title"><i class="fa-solid fa-trophy"></i> Principales clientes (cortes cerrados)</h4>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Cliente</th>
+                                        <th>Cortes / Operaciones</th>
+                                        <th>Total facturado</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="dash-clientes-body">
+                                    <tr><td colspan="3" style="text-align:center;color:#94a3b8;">Aún no hay cortes cerrados.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
                 {% endif %}
 
@@ -244,11 +406,52 @@
                 <!-- PANEL 2: HISTORIAL -->
                 <div class="tab-panel" id="tab-historial">
                     <div class="section-card" style="margin-top: 0;">
-                        <h3 class="section-title">
-                            <i class="fa-solid fa-clock-rotate-left"></i> Últimos trámites procesados
-                        </h3>
-                        <div class="table-wrap">
-                            <table class="data-table">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+                            <h3 class="section-title" style="margin:0;">
+                                <i class="fa-solid fa-clock-rotate-left"></i> Historial de trámites procesados
+                            </h3>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <button type="button" class="btn btn-secondary btn-sm" onclick="exportarHistorialCSV()">
+                                    <i class="fa-solid fa-file-csv"></i> Exportar CSV
+                                </button>
+                                <button type="button" class="btn btn-primary btn-sm" onclick="exportarHistorialPDF()">
+                                    <i class="fa-solid fa-file-pdf"></i> Exportar PDF
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="filter-bar">
+                            <div class="form-group">
+                                <label for="hist-buscar"><i class="fa-solid fa-magnifying-glass"></i> Buscar</label>
+                                <input type="text" id="hist-buscar" placeholder="CURP, cadena, archivo o folio..." oninput="filtrarHistorial()">
+                            </div>
+                            <div class="form-group">
+                                <label for="hist-tipo"><i class="fa-solid fa-tag"></i> Tipo</label>
+                                <select id="hist-tipo" onchange="filtrarHistorial()">
+                                    <option value="">Todos</option>
+                                    <option value="NAC">Nacimiento (NAC)</option>
+                                    <option value="MAT">Matrimonio (MAT)</option>
+                                    <option value="DEF">Defunción (DEF)</option>
+                                    <option value="DIV">Divorcio (DIV)</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="hist-usuario"><i class="fa-solid fa-user"></i> Empleado</label>
+                                <select id="hist-usuario" onchange="filtrarHistorial()">
+                                    <option value="">Todos</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="hist-fecha"><i class="fa-solid fa-calendar-day"></i> Fecha</label>
+                                <input type="date" id="hist-fecha" onchange="filtrarHistorial()">
+                            </div>
+                            <button type="button" class="btn btn-secondary btn-sm" style="height:43px;" onclick="limpiarFiltrosHistorial()">
+                                <i class="fa-solid fa-eraser"></i> Limpiar
+                            </button>
+                        </div>
+
+                        <div class="table-wrap" id="hist-table-wrap">
+                            <table class="data-table" id="tabla-historial">
                                 <thead>
                                     <tr>
                                         <th>Fecha</th>
@@ -260,23 +463,7 @@
                                         <th>Folio</th>
                                     </tr>
                                 </thead>
-                                <tbody id="history-body">
-                                    {% if history %}
-                                        {% for item in history %}
-                                        <tr>
-                                            <td>{{ item.fecha }}</td>
-                                            <td>{{ item.usuario }}</td>
-                                            <td>{{ item.filename }}</td>
-                                            <td><span class="badge">{{ item.tipo }}</span></td>
-                                            <td>{{ item.identificador }}</td>
-                                            <td>{{ item.estado }}</td>
-                                            <td>{{ item.folio }}</td>
-                                        </tr>
-                                        {% endfor %}
-                                    {% else %}
-                                        <tr><td colspan="7" style="text-align:center;color:#94a3b8;">Aún no hay trámites registrados.</td></tr>
-                                    {% endif %}
-                                </tbody>
+                                <tbody id="history-body"></tbody>
                             </table>
                         </div>
                     </div>
@@ -295,6 +482,10 @@
                                 <div class="form-group">
                                     <label for="cli-nombre"><i class="fa-solid fa-user"></i> Nombre del cliente</label>
                                     <input type="text" id="cli-nombre" placeholder="Ej. María López Gómez" required>
+                                </div>
+                                <div class="form-group">
+                                    <label for="cli-telefono"><i class="fa-brands fa-whatsapp" style="color:#34d399;"></i> Teléfono WhatsApp (opcional)</label>
+                                    <input type="text" id="cli-telefono" placeholder="Ej. 529641234567 o 9641234567">
                                 </div>
 
                                 <div class="form-group">
@@ -342,29 +533,144 @@
                 <div class="tab-panel" id="tab-cortes">
                     <div class="section-card" style="margin-top: 0;">
                         <h3 class="section-title">
-                            <i class="fa-solid fa-cash-register"></i> Corte por cliente (total global de servicios)
+                            <i class="fa-solid fa-cash-register"></i> Corte por cliente (estado de pago y WhatsApp)
                         </h3>
                         <div class="toolbar-row">
-                            <button type="button" class="btn btn-primary btn-sm" onclick="agregarTarjetaCorteCliente()">
-                                <i class="fa-solid fa-user-plus"></i> Agregar cliente al corte
+                            <button type="button" class="btn btn-primary btn-sm" onclick="finalizarCortePDF()">
+                                <i class="fa-solid fa-file-pdf"></i> Finalizar corte
+                            </button>
+                            <button type="button" class="btn btn-wa btn-sm" onclick="cerrarYArchivarCorte()">
+                                <i class="fa-solid fa-box-archive"></i> Cerrar y archivar corte
                             </button>
                             <button type="button" class="btn btn-secondary btn-sm" onclick="descargarCortePDF()">
-                                <i class="fa-solid fa-file-arrow-down"></i> Descargar PDF de corte general
+                                <i class="fa-solid fa-file-arrow-down"></i> Descargar PDF general
                             </button>
                             <button type="button" class="btn btn-logout btn-sm" onclick="vaciarCortes()">
                                 <i class="fa-solid fa-trash"></i> Vaciar corte
                             </button>
                         </div>
 
-                        <div id="cortes-clientes-lista" class="form-stack" style="gap:14px;"></div>
+                        <div class="filter-pills" id="corte-filter-pills">
+                            <button type="button" class="filter-pill active" data-estado="todos" onclick="filtrarCortesPorEstado('todos', this)">
+                                <span>Todos</span><span class="pill-count" id="pill-count-todos">0</span>
+                            </button>
+                            <button type="button" class="filter-pill" data-estado="pendiente" onclick="filtrarCortesPorEstado('pendiente', this)">
+                                <span>Pendientes</span><span class="pill-count" id="pill-count-pendiente">0</span>
+                            </button>
+                            <button type="button" class="filter-pill" data-estado="anticipo" onclick="filtrarCortesPorEstado('anticipo', this)">
+                                <span>Con anticipo</span><span class="pill-count" id="pill-count-anticipo">0</span>
+                            </button>
+                            <button type="button" class="filter-pill" data-estado="pagado" onclick="filtrarCortesPorEstado('pagado', this)">
+                                <span>Pagados</span><span class="pill-count" id="pill-count-pagado">0</span>
+                            </button>
+                        </div>
+                        <div class="filter-status-text" id="corte-filter-status">
+                            <i class="fa-solid fa-filter"></i>
+                            <span>Mostrando todos los clientes en el corte.</span>
+                        </div>
 
-                        <div class="section-card" style="margin-top:16px;background:rgba(139,92,246,0.14);border-color:rgba(103,232,249,0.35);">
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-                                <span style="font-size:1rem;font-weight:700;color:#f8fafc;">
-                                    <i class="fa-solid fa-receipt" style="color:#67e8f9;"></i> Total final de todos los clientes
-                                </span>
-                                <span id="corteTotalFinal" style="font-size:1.35rem;font-weight:800;color:#67e8f9;">$0.00</span>
+                        <!-- EDITOR ÚNICO DE CLIENTE ACTIVO (sin deslizar hacia abajo) -->
+                        <div class="section-card corte-cliente-card" id="corte-editor-card" style="margin-top: 0;">
+                            <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">
+                                <div style="flex:1;min-width:190px;">
+                                    <label for="corte-active-select" style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:5px;">
+                                        <i class="fa-solid fa-user-check" style="color:#67e8f9;"></i> Cliente (se guarda automáticamente al cambiar)
+                                    </label>
+                                    <select id="corte-active-select" class="corte-cliente-select" onchange="cambiarClienteActivoCorte(this.value)"></select>
+                                </div>
+                                <div style="min-width:140px;">
+                                    <label for="corte-active-estado" style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:5px;">Estado de pago</label>
+                                    <select id="corte-active-estado" class="corte-estado-pago" onchange="cambiarEstadoPagoActivo(this.value)">
+                                        <option value="pendiente">Pendiente</option>
+                                        <option value="anticipo">Anticipo</option>
+                                        <option value="pagado">Pagado</option>
+                                    </select>
+                                </div>
+                                <div id="corte-active-anticipo-wrap" class="corte-anticipo-wrap" style="display:none;flex-direction:column;width:115px;">
+                                    <label for="corte-active-anticipo" style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:5px;">Anticipo $</label>
+                                    <input type="number" id="corte-active-anticipo" class="corte-anticipo-input" value="0" min="0" step="0.01" oninput="cambiarAnticipoActivo(this.value)">
+                                </div>
+                                <div style="text-align:right;min-width:115px;">
+                                    <div style="margin-bottom:3px;"><span id="corte-active-badge" class="badge corte-estado-badge badge-pendiente">Pendiente</span></div>
+                                    <div id="corte-active-subtotal" class="corte-cliente-subtotal" style="font-size:1.25rem;font-weight:800;color:#67e8f9;">$0.00</div>
+                                </div>
+                                <button type="button" class="btn btn-logout btn-sm" title="Limpiar servicios de este cliente" onclick="limpiarClienteActivoCorte()">
+                                    <i class="fa-solid fa-eraser"></i>
+                                </button>
                             </div>
+
+                            <div id="corte-active-servicios" class="corte-servicios-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>
+
+                            <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.14);">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                                    <span style="font-size:0.8rem;font-weight:600;color:#cbd5e1;"><i class="fa-brands fa-whatsapp" style="color:#34d399;"></i> Resumen y comprobante individual</span>
+                                    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-ticket btn-sm" onclick="descargarTicketActivoPNG()"><i class="fa-solid fa-receipt"></i> Ticket PNG</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" onclick="copiarTextoWhatsAppActivo(this)"><i class="fa-solid fa-copy"></i> Copiar</button>
+                                        <button type="button" class="btn btn-wa btn-sm" onclick="enviarDirectoWhatsAppActivo()"><i class="fa-brands fa-whatsapp"></i> Enviar</button>
+                                    </div>
+                                </div>
+                                <textarea id="corte-active-wa" class="corte-wa-texto" rows="4" readonly style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(10,12,28,0.88);border:1px solid rgba(148,163,184,0.24);color:#e2e8f0;font-family:inherit;font-size:0.82rem;resize:vertical;"></textarea>
+                            </div>
+                        </div>
+
+                        <!-- RESUMEN GENERAL COMPACTO DE TODOS LOS CLIENTES EN EL CORTE -->
+                        <div class="section-card" style="margin-top:14px;">
+                            <h4 class="section-title" style="margin-bottom:10px;">
+                                <i class="fa-solid fa-users-viewfinder"></i> Clientes acumulados en este corte
+                            </h4>
+                            <div class="table-wrap">
+                                <table class="data-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Cliente</th>
+                                            <th>Servicios</th>
+                                            <th>Estado</th>
+                                            <th>Total</th>
+                                            <th>Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="corte-resumen-body"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="corte-summary-grid">
+                            <div class="corte-sum-box">
+                                <span class="corte-sum-label"><i class="fa-solid fa-circle-check" style="color:#6ee7b7;"></i> Total cobrado</span>
+                                <span class="corte-sum-val" id="corteTotalCobrado" style="color:#6ee7b7;">$0.00</span>
+                            </div>
+                            <div class="corte-sum-box">
+                                <span class="corte-sum-label"><i class="fa-solid fa-clock" style="color:#fcd34d;"></i> Total por cobrar</span>
+                                <span class="corte-sum-val" id="corteTotalPorCobrar" style="color:#fcd34d;">$0.00</span>
+                            </div>
+                            <div class="corte-sum-box">
+                                <span class="corte-sum-label"><i class="fa-solid fa-receipt" style="color:#67e8f9;"></i> Total final del corte</span>
+                                <span class="corte-sum-val" id="corteTotalFinal" style="color:#67e8f9;">$0.00</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- HISTORIAL DE CORTES CERRADOS -->
+                    <div class="section-card">
+                        <h3 class="section-title">
+                            <i class="fa-solid fa-folder-open"></i> Historial de cortes cerrados
+                        </h3>
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th>Fecha</th>
+                                        <th>Usuario</th>
+                                        <th>Clientes</th>
+                                        <th>Cobrado</th>
+                                        <th>Por cobrar</th>
+                                        <th>Total</th>
+                                        <th>Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cortes-historial-body"></tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -426,7 +732,7 @@
                                         <i class="fa-solid fa-pen"></i>
                                     </button>
                                     <form action="{{ url_for('eliminar_usuario') }}" method="post"
-                                        onsubmit="return confirm('¿Seguro que deseas eliminar al usuario {{ u.username | e }}?');">
+                                        onsubmit="return confirmarEliminacionUsuario(event, this, '{{ u.username | e }}');">
                                         <input type="hidden" name="usuario_a_eliminar" value="{{ u.username }}">
                                         <button type="submit" class="btn btn-logout btn-sm" title="Eliminar usuario">
                                             <i class="fa-solid fa-trash"></i>
@@ -443,6 +749,21 @@
 
             <p class="footer-note">&copy; Gestoría Yazareth &middot; Todos los derechos reservados</p>
         </main>
+    </div>
+
+    <!-- Modal Profesional Centrado para Avisos, Errores y Confirmaciones -->
+    <div class="sys-modal-backdrop" id="sys-modal" role="dialog" aria-modal="true" aria-labelledby="sys-modal-title">
+        <div class="sys-modal-dialog tipo-info" id="sys-modal-dialog">
+            <div class="sys-modal-icon" id="sys-modal-icon">
+                <i class="fa-solid fa-circle-info"></i>
+            </div>
+            <h3 class="sys-modal-title" id="sys-modal-title">Aviso</h3>
+            <p class="sys-modal-message" id="sys-modal-message"></p>
+            <div class="sys-modal-actions" id="sys-modal-actions">
+                <button type="button" class="btn btn-secondary" id="sys-modal-cancel" style="display:none;">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="sys-modal-ok">Entendido</button>
+            </div>
+        </div>
     </div>
 
     <!-- Modal Vista Previa PDF -->
@@ -462,22 +783,169 @@
 (function () {
     const appShell = document.getElementById('app-shell');
     const sectionTag = document.getElementById('current-section-tag');
+    const IS_ADMIN = {{ 'true' if is_admin else 'false' }};
+
+    let historyCache = {{ history | tojson | safe }};
+    let clientesCache = {{ clients | tojson | safe }};
+    let activeCortesCache = {{ active_cortes | tojson | safe }};
+    let cortesHistorialCache = {{ cortes_historial | tojson | safe }};
+    let corteFiltroEstado = 'todos';
+
+    let chartEmpleados = null;
+    let chartServicios = null;
+
+    const STORAGE_CORTES_KEY = 'gestoria_yazareth_cortes_v2';
+    let saveCortesTimer = null;
+
+    function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, function (m) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+        });
+    }
+
+    function escapeAttr(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    }
+    window.escapeAttr = escapeAttr;
+
+    // =====================================================
+    // VENTANAS EMERGENTES CENTRADAS (AVISOS / ERRORES / CONFIRMACIONES)
+    // =====================================================
+    let sysModalResolve = null;
+
+    function cerrarSysModal(resultValue) {
+        const backdrop = document.getElementById('sys-modal');
+        if (backdrop) backdrop.classList.remove('open');
+        if (sysModalResolve) {
+            const fn = sysModalResolve;
+            sysModalResolve = null;
+            fn(resultValue);
+        }
+    }
+
+    function mostrarAviso(mensaje, tipo, titulo) {
+        return new Promise(function (resolve) {
+            const backdrop = document.getElementById('sys-modal');
+            const dialog = document.getElementById('sys-modal-dialog');
+            const iconBox = document.getElementById('sys-modal-icon');
+            const titleEl = document.getElementById('sys-modal-title');
+            const msgEl = document.getElementById('sys-modal-message');
+            const cancelBtn = document.getElementById('sys-modal-cancel');
+            const okBtn = document.getElementById('sys-modal-ok');
+
+            if (!backdrop || !dialog || !iconBox || !titleEl || !msgEl || !okBtn) {
+                resolve(true);
+                return;
+            }
+
+            const t = tipo || 'info';
+            dialog.className = 'sys-modal-dialog tipo-' + t;
+
+            const iconMap = {
+                error: 'fa-circle-xmark',
+                warning: 'fa-triangle-exclamation',
+                success: 'fa-circle-check',
+                info: 'fa-circle-info'
+            };
+            const defaultTitles = {
+                error: 'Error',
+                warning: 'Atención',
+                success: '¡Listo!',
+                info: 'Aviso'
+            };
+
+            iconBox.innerHTML = '<i class="fa-solid ' + (iconMap[t] || 'fa-circle-info') + '"></i>';
+            titleEl.textContent = titulo || defaultTitles[t] || 'Aviso';
+            msgEl.textContent = String(mensaje || '');
+            if (cancelBtn) cancelBtn.style.display = 'none';
+            okBtn.textContent = 'Entendido';
+            okBtn.className = 'btn ' + (t === 'error' ? 'btn-logout' : 'btn-primary');
+
+            sysModalResolve = resolve;
+            backdrop.classList.add('open');
+            okBtn.focus();
+        });
+    }
+    window.mostrarAviso = mostrarAviso;
+
+    function mostrarConfirmacion(mensaje, titulo, textoConfirmar, tipo) {
+        return new Promise(function (resolve) {
+            const backdrop = document.getElementById('sys-modal');
+            const dialog = document.getElementById('sys-modal-dialog');
+            const iconBox = document.getElementById('sys-modal-icon');
+            const titleEl = document.getElementById('sys-modal-title');
+            const msgEl = document.getElementById('sys-modal-message');
+            const cancelBtn = document.getElementById('sys-modal-cancel');
+            const okBtn = document.getElementById('sys-modal-ok');
+
+            if (!backdrop || !dialog || !iconBox || !titleEl || !msgEl || !okBtn || !cancelBtn) {
+                resolve(true);
+                return;
+            }
+
+            const t = tipo || 'warning';
+            dialog.className = 'sys-modal-dialog tipo-' + t;
+
+            const iconMap = {
+                error: 'fa-trash-can',
+                warning: 'fa-circle-question',
+                success: 'fa-circle-check',
+                info: 'fa-circle-info'
+            };
+            iconBox.innerHTML = '<i class="fa-solid ' + (iconMap[t] || 'fa-circle-question') + '"></i>';
+            titleEl.textContent = titulo || 'Confirmar acción';
+            msgEl.textContent = String(mensaje || '');
+            cancelBtn.style.display = 'inline-flex';
+            cancelBtn.textContent = 'Cancelar';
+            okBtn.textContent = textoConfirmar || 'Confirmar';
+            okBtn.className = 'btn ' + (t === 'error' ? 'btn-logout' : 'btn-primary');
+
+            sysModalResolve = resolve;
+            backdrop.classList.add('open');
+            okBtn.focus();
+        });
+    }
+    window.mostrarConfirmacion = mostrarConfirmacion;
+
+    function confirmarEliminacionUsuario(event, formEl, username) {
+        event.preventDefault();
+        mostrarConfirmacion(
+            '¿Seguro que deseas eliminar al usuario "' + username + '"? Esta acción no se puede deshacer.',
+            'Eliminar usuario',
+            'Sí, eliminar',
+            'error'
+        ).then(function (ok) {
+            if (ok && formEl) formEl.submit();
+        });
+        return false;
+    }
+    window.confirmarEliminacionUsuario = confirmarEliminacionUsuario;
+
+    (function bindSysModalEvents() {
+        const backdrop = document.getElementById('sys-modal');
+        const okBtn = document.getElementById('sys-modal-ok');
+        const cancelBtn = document.getElementById('sys-modal-cancel');
+        if (okBtn) okBtn.addEventListener('click', function () { cerrarSysModal(true); });
+        if (cancelBtn) cancelBtn.addEventListener('click', function () { cerrarSysModal(false); });
+        if (backdrop) {
+            backdrop.addEventListener('click', function (e) {
+                if (e.target === backdrop) cerrarSysModal(false);
+            });
+        }
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && backdrop && backdrop.classList.contains('open')) {
+                cerrarSysModal(false);
+            }
+        });
+    })();
 
     function toggleSidebar(forceState) {
         if (!appShell) return;
         const isMobile = window.innerWidth <= 820;
         if (isMobile) {
-            if (typeof forceState === 'boolean') {
-                appShell.classList.toggle('mobile-open', forceState);
-            } else {
-                appShell.classList.toggle('mobile-open');
-            }
+            appShell.classList.toggle('mobile-open', typeof forceState === 'boolean' ? forceState : undefined);
         } else {
-            if (typeof forceState === 'boolean') {
-                appShell.classList.toggle('sidebar-collapsed', !forceState);
-            } else {
-                appShell.classList.toggle('sidebar-collapsed');
-            }
+            appShell.classList.toggle('sidebar-collapsed', typeof forceState === 'boolean' ? !forceState : undefined);
         }
     }
     window.toggleSidebar = toggleSidebar;
@@ -497,9 +965,8 @@
         if (sectionTag) {
             sectionTag.textContent = labelText || targetPanel.dataset.label || tabId;
         }
-        if (window.innerWidth <= 820) {
-            toggleSidebar(false);
-        }
+        if (window.innerWidth <= 820) toggleSidebar(false);
+        if (tabId === 'tab-dashboard' && IS_ADMIN) cargarDashboard();
     }
     window.activarSeccion = activarSeccion;
 
@@ -519,16 +986,13 @@
     window.aplicarPreset = aplicarPreset;
 
     ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (eventName) {
-        window.addEventListener(eventName, function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }, false);
-        document.addEventListener(eventName, function (e) {
-            e.preventDefault();
-            e.stopPropagation();
-        }, false);
+        window.addEventListener(eventName, function (e) { e.preventDefault(); e.stopPropagation(); }, false);
+        document.addEventListener(eventName, function (e) { e.preventDefault(); e.stopPropagation(); }, false);
     });
 
+    // =====================================================
+    // PROCESAR PDFs (DRAG & DROP + DESCARGA DIRECTA + PREVIEW)
+    // =====================================================
     const form = document.getElementById('pdf-form');
     const fileInput = document.getElementById('original_pdfs');
     const fileInfo = document.getElementById('file-info');
@@ -536,7 +1000,6 @@
     const btnSubmit = document.getElementById('btn-submit');
     const resultsCard = document.getElementById('results-card');
     const resultsBody = document.getElementById('results-body');
-    const historyBody = document.getElementById('history-body');
     const previewModal = document.getElementById('preview-modal');
     const previewTitle = document.getElementById('preview-title');
     const previewIframe = document.getElementById('preview-iframe');
@@ -546,49 +1009,37 @@
 
     function renderFileInfo(fileList) {
         if (!fileInfo) return;
-        if (!fileList || fileList.length === 0) {
-            fileInfo.innerHTML = '';
-        } else if (fileList.length === 1) {
-            fileInfo.textContent = fileList[0].name;
-        } else {
-            fileInfo.textContent = fileList.length + ' archivos PDF listos para procesar';
-        }
+        if (!fileList || fileList.length === 0) fileInfo.innerHTML = '';
+        else if (fileList.length === 1) fileInfo.textContent = fileList[0].name;
+        else fileInfo.textContent = fileList.length + ' archivos PDF listos para procesar';
     }
 
     if (fileInput) {
-        fileInput.addEventListener('change', function () {
-            renderFileInfo(fileInput.files);
-        });
+        fileInput.addEventListener('change', function () { renderFileInfo(fileInput.files); });
     }
 
     if (dropZone) {
         ['dragenter', 'dragover'].forEach(function (evt) {
             dropZone.addEventListener(evt, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
+                e.preventDefault(); e.stopPropagation();
                 dropZone.classList.add('dragover');
             }, false);
         });
-
         ['dragleave'].forEach(function (evt) {
             dropZone.addEventListener(evt, function (e) {
-                e.preventDefault();
-                e.stopPropagation();
+                e.preventDefault(); e.stopPropagation();
                 dropZone.classList.remove('dragover');
             }, false);
         });
-
         dropZone.addEventListener('drop', function (e) {
-            e.preventDefault();
-            e.stopPropagation();
+            e.preventDefault(); e.stopPropagation();
             dropZone.classList.remove('dragover');
             const dt = e.dataTransfer;
             if (!dt || !dt.files || dt.files.length === 0 || !fileInput) return;
-
             const pdfFiles = Array.from(dt.files).filter(function (file) {
                 return file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
             });
-            if (pdfFiles.length === 0) {
+            if (!pdfFiles.length) {
                 if (fileInfo) fileInfo.textContent = 'Suelta únicamente archivos PDF.';
                 return;
             }
@@ -602,9 +1053,7 @@
     function base64ToPdfBlob(base64Data) {
         const binaryStr = atob(base64Data);
         const bytes = new Uint8Array(binaryStr.length);
-        for (let i = 0; i < binaryStr.length; i++) {
-            bytes[i] = binaryStr.charCodeAt(i);
-        }
+        for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
         return new Blob([bytes], { type: 'application/pdf' });
     }
 
@@ -637,43 +1086,23 @@
         if (!previewModal) return;
         previewModal.classList.remove('open');
         if (previewIframe) previewIframe.src = 'about:blank';
-        if (currentPreviewUrl) {
-            URL.revokeObjectURL(currentPreviewUrl);
-            currentPreviewUrl = null;
-        }
+        if (currentPreviewUrl) { URL.revokeObjectURL(currentPreviewUrl); currentPreviewUrl = null; }
     }
     window.cerrarPreview = cerrarPreview;
-
-    function actualizarTablaHistorial(items) {
-        if (!Array.isArray(items) || items.length === 0 || !historyBody) return;
-        historyBody.innerHTML = items.map(function (it) {
-            return '<tr>' +
-                '<td>' + escapeHtml(it.fecha || '') + '</td>' +
-                '<td>' + escapeHtml(it.usuario || '') + '</td>' +
-                '<td>' + escapeHtml(it.filename || '') + '</td>' +
-                '<td><span class="badge">' + escapeHtml(it.tipo || '') + '</span></td>' +
-                '<td>' + escapeHtml(it.identificador || '') + '</td>' +
-                '<td>' + escapeHtml(it.estado || '—') + '</td>' +
-                '<td>' + escapeHtml(it.folio || '—') + '</td>' +
-                '</tr>';
-        }).join('');
-    }
 
     if (form) {
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
             if (!fileInput || !fileInput.files || fileInput.files.length === 0) return;
             if (fileInput.files.length > 20) {
-                alert('No puedes subir más de 20 archivos.');
+                await mostrarAviso('No puedes subir más de 20 archivos a la vez.', 'warning', 'Límite de archivos');
                 return;
             }
-
             const originalBtnHtml = btnSubmit ? btnSubmit.innerHTML : '';
             if (btnSubmit) {
                 btnSubmit.disabled = true;
                 btnSubmit.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Procesando PDFs...</span>';
             }
-
             try {
                 const formData = new FormData(form);
                 const response = await fetch(form.action, {
@@ -681,13 +1110,10 @@
                     body: formData,
                     headers: { 'X-Requested-With': 'fetch' }
                 });
-
                 if (!response.ok) {
-                    const errText = await response.text();
-                    alert(errText || 'Ocurrió un error al procesar los PDFs.');
+                    await mostrarAviso((await response.text()) || 'Ocurrió un error al procesar los PDFs.', 'error', 'Error al procesar');
                     return;
                 }
-
                 const result = await response.json();
                 processedBlobs.length = 0;
                 if (resultsBody) resultsBody.innerHTML = '';
@@ -719,14 +1145,16 @@
                             resultsBody.appendChild(tr);
                         }
                     });
-
                     if (resultsCard) resultsCard.style.display = 'block';
                     if (fileInfo) fileInfo.textContent = 'Listo: se descargaron ' + result.files.length + ' archivo(s) PDF.';
                 }
-
-                if (result.history) actualizarTablaHistorial(result.history);
+                if (result.history) {
+                    historyCache = result.history;
+                    poblarFiltroEmpleadosHistorial();
+                    filtrarHistorial();
+                }
             } catch (err) {
-                alert('Error de conexión al procesar los archivos.');
+                await mostrarAviso('Error de conexión al procesar los archivos. Intenta nuevamente.', 'error', 'Sin conexión');
             } finally {
                 if (btnSubmit) {
                     btnSubmit.disabled = false;
@@ -736,21 +1164,111 @@
         });
     }
 
-    let clientesCache = {{ clients | tojson | safe }};
-    let activeCortesCache = {{ active_cortes | tojson | safe }};
-    const STORAGE_CORTES_KEY = 'gestoria_yazareth_cortes_v1';
-    let saveCortesTimer = null;
+    // =====================================================
+    // HISTORIAL CON BÚSQUEDA, FILTROS Y EXPORTACIÓN CSV/PDF
+    // =====================================================
+    function poblarFiltroEmpleadosHistorial() {
+        const sel = document.getElementById('hist-usuario');
+        if (!sel) return;
+        const actual = sel.value;
+        const unicos = Array.from(new Set(historyCache.map(function (h) { return h.usuario || ''; }).filter(Boolean))).sort();
+        sel.innerHTML = '<option value="">Todos</option>' + unicos.map(function (u) {
+            return '<option value="' + escapeAttr(u) + '"' + (u === actual ? ' selected' : '') + '>' + escapeHtml(u) + '</option>';
+        }).join('');
+    }
 
-    function escapeHtml(str) {
-        return String(str || '').replace(/[&<>"']/g, function (m) {
-            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m];
+    function obtenerHistorialFiltrado() {
+        const q = (document.getElementById('hist-buscar')?.value || '').trim().toLowerCase();
+        const tipo = (document.getElementById('hist-tipo')?.value || '').trim().toUpperCase();
+        const usuario = (document.getElementById('hist-usuario')?.value || '').trim();
+        const fechaIso = (document.getElementById('hist-fecha')?.value || '').trim();
+        let fechaPrefix = '';
+        if (fechaIso) {
+            const partes = fechaIso.split('-');
+            if (partes.length === 3) fechaPrefix = partes[2] + '/' + partes[1] + '/' + partes[0];
+        }
+
+        return historyCache.filter(function (it) {
+            if (tipo && String(it.tipo || '').toUpperCase() !== tipo) return false;
+            if (usuario && String(it.usuario || '') !== usuario) return false;
+            if (fechaPrefix && !String(it.fecha || '').startsWith(fechaPrefix)) return false;
+            if (q) {
+                const haystack = [it.filename, it.identificador, it.folio, it.estado, it.usuario, it.tipo].join(' ').toLowerCase();
+                if (haystack.indexOf(q) === -1) return false;
+            }
+            return true;
         });
     }
 
-    function escapeAttr(str) {
-        return String(str || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    function filtrarHistorial() {
+        const tbody = document.getElementById('history-body');
+        if (!tbody) return;
+        const items = obtenerHistorialFiltrado();
+        if (!items.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">No hay registros que coincidan con los filtros.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = items.map(function (it) {
+            return '<tr>' +
+                '<td>' + escapeHtml(it.fecha || '') + '</td>' +
+                '<td>' + escapeHtml(it.usuario || '') + '</td>' +
+                '<td>' + escapeHtml(it.filename || '') + '</td>' +
+                '<td><span class="badge">' + escapeHtml(it.tipo || '') + '</span></td>' +
+                '<td>' + escapeHtml(it.identificador || '') + '</td>' +
+                '<td>' + escapeHtml(it.estado || '—') + '</td>' +
+                '<td>' + escapeHtml(it.folio || '—') + '</td>' +
+                '</tr>';
+        }).join('');
     }
+    window.filtrarHistorial = filtrarHistorial;
 
+    function limpiarFiltrosHistorial() {
+        const ids = ['hist-buscar', 'hist-tipo', 'hist-usuario', 'hist-fecha'];
+        ids.forEach(function (id) {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        filtrarHistorial();
+    }
+    window.limpiarFiltrosHistorial = limpiarFiltrosHistorial;
+
+    function exportarHistorialCSV() {
+        const items = obtenerHistorialFiltrado();
+        if (!items.length) { mostrarAviso('No hay registros que coincidan para exportar.', 'warning', 'Sin registros'); return; }
+        const headers = ['Fecha', 'Usuario', 'Archivo', 'Tipo', 'Identificador', 'Estado', 'Folio'];
+        const rows = items.map(function (it) {
+            return [it.fecha, it.usuario, it.filename, it.tipo, it.identificador, it.estado, it.folio]
+                .map(function (v) { return '"' + String(v || '').replace(/"/g, '""') + '"'; }).join(',');
+        });
+        const csv = '\uFEFF' + headers.join(',') + '\n' + rows.join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        triggerBlobDownload(blob, 'historial_tramites.csv', 0);
+    }
+    window.exportarHistorialCSV = exportarHistorialCSV;
+
+    function exportarHistorialPDF() {
+        const items = obtenerHistorialFiltrado();
+        if (!items.length || !window.jspdf) { mostrarAviso('No hay registros disponibles para exportar en PDF.', 'warning', 'Sin registros'); return; }
+        const doc = new window.jspdf.jsPDF({ orientation: 'landscape' });
+        doc.setFontSize(14);
+        doc.text('GESTORÍA YAZARETH - HISTORIAL DE TRÁMITES', 14, 15);
+        doc.setFontSize(9);
+        let y = 24;
+        doc.text('Fecha | Usuario | Tipo | Identificador | Estado | Folio', 14, y);
+        y += 6;
+        items.slice(0, 60).forEach(function (it) {
+            if (y > 192) { doc.addPage(); y = 16; }
+            const line = [it.fecha || '', it.usuario || '', it.tipo || '', it.identificador || '', it.estado || '—', it.folio || '—'].join(' | ');
+            doc.text(line.slice(0, 140), 14, y);
+            y += 6;
+        });
+        doc.save('historial_tramites.pdf');
+    }
+    window.exportarHistorialPDF = exportarHistorialPDF;
+
+    // =====================================================
+    // CLIENTES (CON TELÉFONO WHATSAPP + SERVICIOS Y COSTOS)
+    // =====================================================
     function agregarServicioAlClienteForm(nombre, costo) {
         const cont = document.getElementById('cli-servicios-lista');
         if (!cont) return;
@@ -770,10 +1288,12 @@
     function cancelarEdicionCliente() {
         const idEl = document.getElementById('cli-edit-id');
         const nomEl = document.getElementById('cli-nombre');
+        const telEl = document.getElementById('cli-telefono');
         const contEl = document.getElementById('cli-servicios-lista');
         const btnEl = document.getElementById('btn-guardar-cliente');
         if (idEl) idEl.value = '';
         if (nomEl) nomEl.value = '';
+        if (telEl) telEl.value = '';
         if (contEl) contEl.innerHTML = '';
         if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span>Guardar cliente</span>';
         agregarServicioAlClienteForm('', '');
@@ -783,19 +1303,18 @@
     function editarCliente(cliId) {
         const cli = clientesCache.find(function (c) { return c.id === cliId; });
         if (!cli) return;
-        const idEl = document.getElementById('cli-edit-id');
-        const nomEl = document.getElementById('cli-nombre');
+        document.getElementById('cli-edit-id').value = cli.id;
+        document.getElementById('cli-nombre').value = cli.nombre || '';
+        const telEl = document.getElementById('cli-telefono');
+        if (telEl) telEl.value = cli.telefono || '';
         const contEl = document.getElementById('cli-servicios-lista');
-        const btnEl = document.getElementById('btn-guardar-cliente');
-        if (idEl) idEl.value = cli.id;
-        if (nomEl) nomEl.value = cli.nombre || '';
         if (contEl) {
             contEl.innerHTML = '';
             const listaSrv = Array.isArray(cli.servicios) && cli.servicios.length ? cli.servicios : [{ nombre: '', costo: '' }];
             listaSrv.forEach(function (s) { agregarServicioAlClienteForm(s.nombre, s.costo); });
         }
-        if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-check"></i> <span>Actualizar cliente</span>';
-        if (nomEl) nomEl.focus();
+        document.getElementById('btn-guardar-cliente').innerHTML = '<i class="fa-solid fa-check"></i> <span>Actualizar cliente</span>';
+        document.getElementById('cli-nombre').focus();
     }
     window.editarCliente = editarCliente;
 
@@ -814,8 +1333,11 @@
                     return '<span class="badge" style="margin:2px 4px 2px 0;">' + escapeHtml(s.nombre) + ': $' + Number(s.costo || 0).toFixed(2) + '</span>';
                 }).join('')
                 : '<span style="color:#94a3b8;">Sin servicios</span>';
+            const telHtml = c.telefono
+                ? '<div style="font-size:0.75rem;color:#6ee7b7;margin-top:3px;"><i class="fa-brands fa-whatsapp"></i> ' + escapeHtml(c.telefono) + '</div>'
+                : '';
             return '<tr>' +
-                '<td><strong>' + escapeHtml(c.nombre) + '</strong></td>' +
+                '<td><strong>' + escapeHtml(c.nombre) + '</strong>' + telHtml + '</td>' +
                 '<td>' + badges + '</td>' +
                 '<td style="white-space:nowrap;">' +
                     '<button type="button" class="btn btn-secondary btn-sm" title="Editar servicios" onclick="editarCliente(\'' + escapeAttr(c.id) + '\')"><i class="fa-solid fa-pen"></i></button> ' +
@@ -829,10 +1351,9 @@
 
     async function guardarCliente(e) {
         e.preventDefault();
-        const nomEl = document.getElementById('cli-nombre');
-        const editEl = document.getElementById('cli-edit-id');
-        const nombre = nomEl ? nomEl.value.trim() : '';
-        const editId = editEl ? editEl.value.trim() : '';
+        const nombre = (document.getElementById('cli-nombre')?.value || '').trim();
+        const telefono = (document.getElementById('cli-telefono')?.value || '').trim();
+        const editId = (document.getElementById('cli-edit-id')?.value || '').trim();
         if (!nombre) return;
 
         const servicios = [];
@@ -845,7 +1366,7 @@
         const resp = await fetch('/api/clientes', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: editId || undefined, nombre: nombre, servicios: servicios })
+            body: JSON.stringify({ id: editId || undefined, nombre: nombre, telefono: telefono, servicios: servicios })
         });
         if (resp.ok) {
             const data = await resp.json();
@@ -853,7 +1374,7 @@
             renderClientes();
             cancelarEdicionCliente();
         } else {
-            alert('No se pudo guardar el cliente.');
+            await mostrarAviso('No se pudo guardar el cliente. Verifica los datos e intenta de nuevo.', 'error', 'Error al guardar');
         }
     }
     window.guardarCliente = guardarCliente;
@@ -868,35 +1389,51 @@
     }
     window.eliminarCliente = eliminarCliente;
 
-    function leerCortesGuardadosLocal() {
+    // =====================================================
+    // CORTES CON SELECTOR ÚNICO PERSISTENTE, TICKET Y PDF
+    // =====================================================
+    let cortesPorCliente = {};
+    let clienteActivoId = '';
+
+    function cargarEstadoCortesEnMemoria() {
+        cortesPorCliente = {};
+        let guardados = [];
         try {
             const raw = localStorage.getItem(STORAGE_CORTES_KEY);
             const parsed = raw ? JSON.parse(raw) : null;
-            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+            if (Array.isArray(parsed) && parsed.length > 0) guardados = parsed;
         } catch (err) {}
-        return Array.isArray(activeCortesCache) ? activeCortesCache : [];
+        if (!guardados.length && Array.isArray(activeCortesCache)) {
+            guardados = activeCortesCache;
+        }
+        guardados.forEach(function (item) {
+            if (!item || !item.cliId) return;
+            cortesPorCliente[item.cliId] = {
+                cliId: item.cliId,
+                estado_pago: (item.estado_pago === 'pagado' || item.estado_pago === 'anticipo') ? item.estado_pago : 'pendiente',
+                anticipo: Math.max(0, Number(item.anticipo || 0)),
+                cantidades: (item.cantidades && typeof item.cantidades === 'object') ? Object.assign({}, item.cantidades) : {}
+            };
+        });
     }
 
-    function recolectarEstadoCortes() {
-        const lista = [];
-        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
-            const cliId = card.querySelector('.corte-cliente-select')?.value || '';
-            const cantidades = {};
-            card.querySelectorAll('.corte-srv-item').forEach(function (item) {
-                const nombreSrv = item.dataset.srvNombre || '';
-                const cant = parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0;
-                if (nombreSrv) cantidades[nombreSrv] = Math.max(0, cant);
-            });
-            lista.push({ cliId: cliId, cantidades: cantidades });
+    function obtenerListaEstadoCortes() {
+        return Object.keys(cortesPorCliente).map(function (id) {
+            const entry = cortesPorCliente[id];
+            return {
+                cliId: id,
+                estado_pago: entry.estado_pago || 'pendiente',
+                anticipo: Math.max(0, Number(entry.anticipo || 0)),
+                cantidades: entry.cantidades || {}
+            };
+        }).filter(function (entry) {
+            return Object.keys(entry.cantidades).some(function (k) { return Number(entry.cantidades[k] || 0) > 0; });
         });
-        return lista;
     }
 
     function persistirCortesEnSegundoPlano() {
-        const estado = recolectarEstadoCortes();
-        try {
-            localStorage.setItem(STORAGE_CORTES_KEY, JSON.stringify(estado));
-        } catch (err) {}
+        const estado = obtenerListaEstadoCortes();
+        try { localStorage.setItem(STORAGE_CORTES_KEY, JSON.stringify(estado)); } catch (err) {}
         clearTimeout(saveCortesTimer);
         saveCortesTimer = setTimeout(function () {
             fetch('/api/cortes_actuales', {
@@ -908,114 +1445,191 @@
     }
     window.persistirCortesEnSegundoPlano = persistirCortesEnSegundoPlano;
 
-    function opcionesClientesHtml(selectedId) {
-        if (!clientesCache.length) {
-            return '<option value="">Registra un cliente primero</option>';
+    function asegurarEntradaCorte(cliId) {
+        if (!cliId) return null;
+        if (!cortesPorCliente[cliId]) {
+            cortesPorCliente[cliId] = {
+                cliId: cliId,
+                estado_pago: 'pendiente',
+                anticipo: 0,
+                cantidades: {}
+            };
         }
-        return clientesCache.map(function (c) {
-            const sel = (selectedId && c.id === selectedId) ? 'selected' : '';
-            return '<option value="' + escapeAttr(c.id) + '" ' + sel + '>' + escapeHtml(c.nombre) + '</option>';
+        return cortesPorCliente[cliId];
+    }
+
+    function calcularDatosClienteCorte(cliId) {
+        const cli = clientesCache.find(function (c) { return c.id === cliId; });
+        const entry = cortesPorCliente[cliId] || { estado_pago: 'pendiente', anticipo: 0, cantidades: {} };
+        const nombreCliente = cli ? cli.nombre : 'Cliente';
+        const telefono = (cli && cli.telefono) ? String(cli.telefono).replace(/[^0-9]/g, '') : '';
+        const estadoPago = (entry.estado_pago === 'pagado' || entry.estado_pago === 'anticipo') ? entry.estado_pago : 'pendiente';
+        const anticipo = Math.max(0, parseFloat(entry.anticipo) || 0);
+        const cantidades = entry.cantidades || {};
+
+        const servicios = [];
+        let subtotal = 0;
+        if (cli && Array.isArray(cli.servicios)) {
+            cli.servicios.forEach(function (srv) {
+                const cant = Math.max(0, parseInt(cantidades[srv.nombre], 10) || 0);
+                const costo = parseFloat(srv.costo) || 0;
+                if (cant > 0) {
+                    const sub = costo * cant;
+                    subtotal += sub;
+                    servicios.push({ nombre: srv.nombre, cantidad: cant, costo: costo, subtotal: sub });
+                }
+            });
+        }
+
+        let cobrado = 0;
+        let porCobrar = subtotal;
+        if (estadoPago === 'pagado') {
+            cobrado = subtotal;
+            porCobrar = 0;
+        } else if (estadoPago === 'anticipo') {
+            cobrado = Math.min(subtotal, anticipo);
+            porCobrar = Math.max(0, subtotal - cobrado);
+        }
+
+        return {
+            cliId: cliId,
+            cliente: nombreCliente,
+            telefono: telefono,
+            estado_pago: estadoPago,
+            anticipo: anticipo,
+            servicios: servicios,
+            subtotal: subtotal,
+            cobrado: cobrado,
+            por_cobrar: porCobrar
+        };
+    }
+
+    function construirTextoWhatsAppPorDatos(d) {
+        const estadoTxt = d.estado_pago === 'pagado'
+            ? 'PAGADO'
+            : (d.estado_pago === 'anticipo' ? 'ANTICIPO ($' + d.cobrado.toFixed(2) + ')' : 'PENDIENTE');
+        if (!d.servicios.length) {
+            return '*GESTORÍA YAZARETH*\nCliente: *' + d.cliente + '*\nEstado: ' + estadoTxt + '\nTotal a pagar: *$0.00*';
+        }
+        const lineas = d.servicios.map(function (s) {
+            return '• ' + s.cantidad + ' x ' + s.nombre + ': $' + s.subtotal.toFixed(2);
+        });
+        const arr = [
+            '*GESTORÍA YAZARETH*',
+            'Cliente: *' + d.cliente + '*',
+            'Detalle de servicios:',
+            lineas.join('\n'),
+            '*Total: $' + d.subtotal.toFixed(2) + '*',
+            'Estado: *' + estadoTxt + '*'
+        ];
+        if (d.estado_pago === 'anticipo') {
+            arr.push('Resta por liquidar: *$' + d.por_cobrar.toFixed(2) + '*');
+        }
+        return arr.join('\n');
+    }
+
+    function actualizarContadoresFiltrosCortes() {
+        const counts = { todos: 0, pendiente: 0, anticipo: 0, pagado: 0 };
+        clientesCache.forEach(function (c) {
+            const d = calcularDatosClienteCorte(c.id);
+            counts.todos += 1;
+            if (d.estado_pago === 'pagado') counts.pagado += 1;
+            else if (d.estado_pago === 'anticipo') counts.anticipo += 1;
+            else counts.pendiente += 1;
+        });
+        ['todos', 'pendiente', 'anticipo', 'pagado'].forEach(function (k) {
+            const el = document.getElementById('pill-count-' + k);
+            if (el) el.textContent = String(counts[k] || 0);
+        });
+        const statusEl = document.getElementById('corte-filter-status');
+        if (statusEl) {
+            const nombres = {
+                todos: 'todos los clientes',
+                pendiente: 'clientes pendientes',
+                anticipo: 'clientes con anticipo',
+                pagado: 'clientes pagados'
+            };
+            const activos = counts[corteFiltroEstado] || 0;
+            statusEl.innerHTML = '<i class="fa-solid fa-filter"></i> <span>Mostrando <strong>' + activos + '</strong> de ' + counts.todos + ' (' + (nombres[corteFiltroEstado] || 'todos') + ').</span>';
+        }
+    }
+
+    function obtenerClientesFiltradosParaSelect() {
+        if (corteFiltroEstado === 'todos') return clientesCache.slice();
+        return clientesCache.filter(function (c) {
+            const d = calcularDatosClienteCorte(c.id);
+            return d.estado_pago === corteFiltroEstado;
+        });
+    }
+
+    function opcionesClientesHtml(selectedId) {
+        const lista = obtenerClientesFiltradosParaSelect();
+        if (!clientesCache.length) return '<option value="">Registra un cliente primero</option>';
+        if (!lista.length) return '<option value="">Sin clientes en este estado</option>';
+        return lista.map(function (c) {
+            const d = calcularDatosClienteCorte(c.id);
+            const suffix = d.subtotal > 0 ? (' — $' + d.subtotal.toFixed(2)) : '';
+            return '<option value="' + escapeAttr(c.id) + '"' + (selectedId && c.id === selectedId ? ' selected' : '') + '>' + escapeHtml(c.nombre + suffix) + '</option>';
         }).join('');
     }
 
     function refrescarSelectsClientesCorte() {
-        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
-            const sel = card.querySelector('.corte-cliente-select');
-            if (!sel) return;
-            const prev = sel.value;
-            const actuales = {};
-            card.querySelectorAll('.corte-srv-item').forEach(function (item) {
-                actuales[item.dataset.srvNombre] = parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0;
-            });
-            sel.innerHTML = opcionesClientesHtml(prev);
-            renderServiciosDelClienteEnCorte(card, sel.value, actuales, false);
-        });
-    }
-
-    function construirTextoWhatsApp(card) {
-        const sel = card.querySelector('.corte-cliente-select');
-        const cliId = sel ? sel.value : '';
-        const cli = clientesCache.find(function (c) { return c.id === cliId; });
-        const nombreCliente = (cli && cli.nombre) ? cli.nombre : (sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : 'Cliente');
-
-        const lineas = [];
-        let total = 0;
-
-        card.querySelectorAll('.corte-srv-item').forEach(function (item) {
-            const srvNombre = item.dataset.srvNombre || 'Servicio';
-            const costo = parseFloat(item.dataset.costo) || 0;
-            const cant = Math.max(0, parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0);
-            if (cant > 0) {
-                const sub = costo * cant;
-                total += sub;
-                lineas.push('• ' + cant + ' x ' + srvNombre + ': $' + sub.toFixed(2));
-            }
-        });
-
-        if (!lineas.length) {
-            return '*GESTORÍA YAZARETH*\nCliente: *' + nombreCliente + '*\nTotal a pagar: *$0.00*';
+        actualizarContadoresFiltrosCortes();
+        const sel = document.getElementById('corte-active-select');
+        if (!sel) return;
+        const filtrados = obtenerClientesFiltradosParaSelect();
+        if (!filtrados.length) {
+            clienteActivoId = '';
+        } else if (!clienteActivoId || !filtrados.some(function (c) { return c.id === clienteActivoId; })) {
+            clienteActivoId = filtrados[0].id;
         }
-
-        return [
-            '*GESTORÍA YAZARETH*',
-            'Cliente: *' + nombreCliente + '*',
-            'Detalle de servicios:',
-            lineas.join('\n'),
-            '*Total a pagar: $' + total.toFixed(2) + '*'
-        ].join('\n');
+        sel.innerHTML = opcionesClientesHtml(clienteActivoId);
+        renderEditorClienteActivo();
+        renderResumenCortesTabla();
+        actualizarTotalFinalCorte();
     }
 
-    function actualizarTextoWhatsAppTarjeta(card) {
-        if (!card) return;
-        const ta = card.querySelector('.corte-wa-texto');
-        if (ta) {
-            ta.value = construirTextoWhatsApp(card);
-        }
+    function cambiarClienteActivoCorte(cliId) {
+        clienteActivoId = cliId || '';
+        renderEditorClienteActivo();
+        actualizarTotalFinalCorte();
     }
+    window.cambiarClienteActivoCorte = cambiarClienteActivoCorte;
 
-    function copiarTextoWhatsApp(btnEl) {
-        const card = btnEl.closest('.corte-cliente-card');
-        if (!card) return;
-        const texto = construirTextoWhatsApp(card);
-        const ta = card.querySelector('.corte-wa-texto');
-        if (ta) ta.value = texto;
-
-        const confirmar = function () {
-            const orig = btnEl.innerHTML;
-            btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Copiado';
-            setTimeout(function () { btnEl.innerHTML = orig; }, 1600);
-        };
-
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(texto).then(confirmar).catch(function () {
-                if (ta) {
-                    ta.select();
-                    document.execCommand('copy');
-                }
-                confirmar();
-            });
-        } else if (ta) {
-            ta.select();
-            document.execCommand('copy');
-            confirmar();
-        }
-    }
-    window.copiarTextoWhatsApp = copiarTextoWhatsApp;
-
-    function renderServiciosDelClienteEnCorte(card, cliId, cantidadesPrevias, shouldPersist) {
-        const cont = card.querySelector('.corte-servicios-grid');
+    function renderEditorClienteActivo() {
+        const sel = document.getElementById('corte-active-select');
+        const estSel = document.getElementById('corte-active-estado');
+        const antWrap = document.getElementById('corte-active-anticipo-wrap');
+        const antInput = document.getElementById('corte-active-anticipo');
+        const cont = document.getElementById('corte-active-servicios');
         if (!cont) return;
-        const prevMap = cantidadesPrevias || {};
-        const persistFlag = shouldPersist !== false;
-        const cli = clientesCache.find(function (c) { return c.id === cliId; }) || clientesCache[0];
+
+        if (!clienteActivoId) {
+            if (clientesCache.length && corteFiltroEstado !== 'todos') {
+                const lblMap = { pendiente: 'pendientes', anticipo: 'con anticipo', pagado: 'pagados' };
+                cont.innerHTML = '<p style="color:#fcd34d;font-size:0.88rem;padding:8px 2px;"><i class="fa-solid fa-circle-info"></i> No hay clientes ' + (lblMap[corteFiltroEstado] || '') + ' en este momento. Cambia el filtro a "Todos" para ver tus clientes.</p>';
+            } else {
+                cont.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;">Registra un cliente primero en la sección Clientes.</p>';
+            }
+            actualizarPanelActivoVisual();
+            return;
+        }
+        if (sel) sel.value = clienteActivoId;
+
+        const cli = clientesCache.find(function (c) { return c.id === clienteActivoId; });
+        const entry = asegurarEntradaCorte(clienteActivoId);
+        if (estSel) estSel.value = entry.estado_pago;
+        if (antWrap) antWrap.style.display = (entry.estado_pago === 'anticipo') ? 'flex' : 'none';
+        if (antInput) antInput.value = entry.anticipo || 0;
+
         if (!cli || !Array.isArray(cli.servicios) || !cli.servicios.length) {
             cont.innerHTML = '<p style="color:#94a3b8;font-size:0.85rem;">Este cliente no tiene servicios asignados.</p>';
-            actualizarTotalTarjetaCorte(card, persistFlag);
+            actualizarPanelActivoVisual();
             return;
         }
 
         cont.innerHTML = cli.servicios.map(function (srv) {
-            const cantVal = prevMap[srv.nombre] !== undefined ? prevMap[srv.nombre] : 0;
+            const cantVal = entry.cantidades[srv.nombre] !== undefined ? entry.cantidades[srv.nombre] : 0;
             const costoNum = Number(srv.costo || 0);
             return '<div class="corte-srv-item" data-srv-nombre="' + escapeHtml(srv.nombre) + '" data-costo="' + costoNum + '" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(15,13,35,0.72);border:1px solid rgba(148,163,184,0.16);flex-wrap:wrap;">' +
                 '<div style="display:flex;flex-direction:column;">' +
@@ -1024,123 +1638,555 @@
                 '</div>' +
                 '<div style="display:flex;align-items:center;gap:8px;">' +
                     '<label style="font-size:0.8rem;color:#cbd5e1;">Cant.:</label>' +
-                    '<input type="number" class="corte-srv-cant" value="' + cantVal + '" min="0" style="width:76px;padding:7px 10px;" oninput="actualizarTotalTarjetaCorte(this.closest(\'.corte-cliente-card\'))">' +
+                    '<input type="number" class="corte-srv-cant" value="' + cantVal + '" min="0" style="width:76px;padding:7px 10px;" oninput="actualizarCantidadServicioActivo(\'' + escapeAttr(srv.nombre) + '\', this.value)">' +
                 '</div>' +
                 '</div>';
         }).join('');
 
-        actualizarTotalTarjetaCorte(card, persistFlag);
+        actualizarPanelActivoVisual();
     }
-    window.renderServiciosDelClienteEnCorte = renderServiciosDelClienteEnCorte;
 
-    function actualizarTotalTarjetaCorte(card, shouldPersist) {
-        if (!card) return;
-        const persistFlag = shouldPersist !== false;
-        let subtotalCliente = 0;
-        card.querySelectorAll('.corte-srv-item').forEach(function (item) {
-            const costo = parseFloat(item.dataset.costo) || 0;
-            const cant = Math.max(0, parseInt(item.querySelector('.corte-srv-cant')?.value, 10) || 0);
-            subtotalCliente += (costo * cant);
-        });
-        const totalEl = card.querySelector('.corte-cliente-subtotal');
-        if (totalEl) totalEl.textContent = '$' + subtotalCliente.toFixed(2);
-        actualizarTextoWhatsAppTarjeta(card);
+    function actualizarCantidadServicioActivo(srvNombre, val) {
+        if (!clienteActivoId) return;
+        const entry = asegurarEntradaCorte(clienteActivoId);
+        entry.cantidades[srvNombre] = Math.max(0, parseInt(val, 10) || 0);
+        actualizarContadoresFiltrosCortes();
+        actualizarPanelActivoVisual();
+        renderResumenCortesTabla();
         actualizarTotalFinalCorte();
-        if (persistFlag) persistirCortesEnSegundoPlano();
+        const sel = document.getElementById('corte-active-select');
+        if (sel) sel.innerHTML = opcionesClientesHtml(clienteActivoId);
+        persistirCortesEnSegundoPlano();
     }
-    window.actualizarTotalTarjetaCorte = actualizarTotalTarjetaCorte;
+    window.actualizarCantidadServicioActivo = actualizarCantidadServicioActivo;
+
+    function cambiarEstadoPagoActivo(val) {
+        if (!clienteActivoId) return;
+        const entry = asegurarEntradaCorte(clienteActivoId);
+        entry.estado_pago = (val === 'pagado' || val === 'anticipo') ? val : 'pendiente';
+        const antWrap = document.getElementById('corte-active-anticipo-wrap');
+        if (antWrap) antWrap.style.display = (entry.estado_pago === 'anticipo') ? 'flex' : 'none';
+        actualizarContadoresFiltrosCortes();
+        actualizarPanelActivoVisual();
+        renderResumenCortesTabla();
+        actualizarTotalFinalCorte();
+        persistirCortesEnSegundoPlano();
+        if (corteFiltroEstado !== 'todos' && entry.estado_pago !== corteFiltroEstado) {
+            refrescarSelectsClientesCorte();
+        }
+    }
+    window.cambiarEstadoPagoActivo = cambiarEstadoPagoActivo;
+
+    function cambiarAnticipoActivo(val) {
+        if (!clienteActivoId) return;
+        const entry = asegurarEntradaCorte(clienteActivoId);
+        entry.anticipo = Math.max(0, parseFloat(val) || 0);
+        actualizarPanelActivoVisual();
+        renderResumenCortesTabla();
+        actualizarTotalFinalCorte();
+        persistirCortesEnSegundoPlano();
+    }
+    window.cambiarAnticipoActivo = cambiarAnticipoActivo;
+
+    function actualizarPanelActivoVisual() {
+        const d = clienteActivoId ? calcularDatosClienteCorte(clienteActivoId) : {
+            cliente: 'Cliente', estado_pago: 'pendiente', subtotal: 0, cobrado: 0, por_cobrar: 0, servicios: []
+        };
+        const subEl = document.getElementById('corte-active-subtotal');
+        if (subEl) subEl.textContent = '$' + d.subtotal.toFixed(2);
+        const badgeEl = document.getElementById('corte-active-badge');
+        if (badgeEl) {
+            badgeEl.className = 'badge corte-estado-badge badge-' + d.estado_pago;
+            badgeEl.textContent = d.estado_pago === 'pagado'
+                ? 'Pagado'
+                : (d.estado_pago === 'anticipo' ? 'Anticipo ($' + d.cobrado.toFixed(2) + ')' : 'Pendiente');
+        }
+        const ta = document.getElementById('corte-active-wa');
+        if (ta) ta.value = construirTextoWhatsAppPorDatos(d);
+    }
+
+    function obtenerItemsConServicios() {
+        const items = [];
+        clientesCache.forEach(function (c) {
+            const d = calcularDatosClienteCorte(c.id);
+            if (d.servicios.length > 0 && d.subtotal > 0) items.push(d);
+        });
+        return items;
+    }
+
+    function renderResumenCortesTabla() {
+        const tbody = document.getElementById('corte-resumen-body');
+        if (!tbody) return;
+        const items = obtenerItemsConServicios().filter(function (d) {
+            return corteFiltroEstado === 'todos' || d.estado_pago === corteFiltroEstado;
+        });
+        if (!items.length) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:#94a3b8;">Selecciona un cliente arriba y asigna cantidades para acumularlo en este corte.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = items.map(function (d) {
+            const srvTxt = d.servicios.map(function (s) { return s.cantidad + 'x ' + s.nombre; }).join(', ');
+            const badgeLbl = d.estado_pago === 'pagado'
+                ? 'Pagado'
+                : (d.estado_pago === 'anticipo' ? 'Anticipo ($' + d.cobrado.toFixed(2) + ')' : 'Pendiente');
+            return '<tr>' +
+                '<td><strong>' + escapeHtml(d.cliente) + '</strong></td>' +
+                '<td style="font-size:0.8rem;color:#cbd5e1;">' + escapeHtml(srvTxt) + '</td>' +
+                '<td><span class="badge badge-' + d.estado_pago + '">' + badgeLbl + '</span></td>' +
+                '<td style="color:#67e8f9;font-weight:700;">$' + d.subtotal.toFixed(2) + '</td>' +
+                '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" title="Ver / editar cliente" onclick="cambiarClienteActivoCorte(\'' + escapeAttr(d.cliId) + '\')"><i class="fa-solid fa-pen"></i></button> ' +
+                    '<button type="button" class="btn btn-ticket btn-sm" title="Descargar ticket PNG" onclick="descargarTicketPorClienteId(\'' + escapeAttr(d.cliId) + '\')"><i class="fa-solid fa-receipt"></i></button> ' +
+                    '<button type="button" class="btn btn-wa btn-sm" title="Enviar por WhatsApp" onclick="enviarWhatsAppPorClienteId(\'' + escapeAttr(d.cliId) + '\')"><i class="fa-brands fa-whatsapp"></i></button> ' +
+                    '<button type="button" class="btn btn-logout btn-sm" title="Quitar del corte" onclick="quitarClienteDelCorte(\'' + escapeAttr(d.cliId) + '\')"><i class="fa-solid fa-trash"></i></button>' +
+                '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function filtrarCortesPorEstado(estado, btnEl) {
+        corteFiltroEstado = estado || 'todos';
+        document.querySelectorAll('#corte-filter-pills .filter-pill').forEach(function (b) {
+            const match = btnEl ? (b === btnEl) : (b.dataset.estado === corteFiltroEstado);
+            b.classList.toggle('active', match);
+        });
+        refrescarSelectsClientesCorte();
+    }
+    window.filtrarCortesPorEstado = filtrarCortesPorEstado;
 
     function actualizarTotalFinalCorte() {
-        let granTotal = 0;
-        document.querySelectorAll('.corte-cliente-card').forEach(function (card) {
-            const txt = (card.querySelector('.corte-cliente-subtotal')?.textContent || '$0.00').replace(/[^0-9.-]+/g, '');
-            granTotal += parseFloat(txt) || 0;
+        let totalCobrado = 0, totalPorCobrar = 0, granTotal = 0;
+        obtenerItemsConServicios().forEach(function (d) {
+            totalCobrado += d.cobrado;
+            totalPorCobrar += d.por_cobrar;
+            granTotal += d.subtotal;
         });
-        const finalEl = document.getElementById('corteTotalFinal');
-        if (finalEl) finalEl.textContent = '$' + granTotal.toFixed(2);
+        const cobEl = document.getElementById('corteTotalCobrado');
+        const porEl = document.getElementById('corteTotalPorCobrar');
+        const finEl = document.getElementById('corteTotalFinal');
+        if (cobEl) cobEl.textContent = '$' + totalCobrado.toFixed(2);
+        if (porEl) porEl.textContent = '$' + totalPorCobrar.toFixed(2);
+        if (finEl) finEl.textContent = '$' + granTotal.toFixed(2);
     }
     window.actualizarTotalFinalCorte = actualizarTotalFinalCorte;
 
-    function agregarTarjetaCorteCliente(cliId, cantidadesPrevias, shouldPersist) {
-        const lista = document.getElementById('cortes-clientes-lista');
-        if (!lista) return;
-        const prevMap = cantidadesPrevias || {};
-        const persistFlag = shouldPersist !== false;
-        const idInicial = cliId || (clientesCache[0] ? clientesCache[0].id : '');
-        const card = document.createElement('div');
-        card.className = 'section-card corte-cliente-card';
-        card.style.marginTop = '0';
-        card.innerHTML =
-            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap;">' +
-                '<div style="flex:1;min-width:210px;">' +
-                    '<label style="display:block;font-size:0.8rem;color:#cbd5e1;margin-bottom:5px;">Cliente</label>' +
-                    '<select class="corte-cliente-select" onchange="renderServiciosDelClienteEnCorte(this.closest(\'.corte-cliente-card\'), this.value, {}, true)">' +
-                        opcionesClientesHtml(idInicial) +
-                    '</select>' +
-                '</div>' +
-                '<div style="text-align:right;">' +
-                    '<div style="font-size:0.78rem;color:#94a3b8;">Total del cliente</div>' +
-                    '<div class="corte-cliente-subtotal" style="font-size:1.18rem;font-weight:800;color:#67e8f9;">$0.00</div>' +
-                '</div>' +
-                '<button type="button" class="btn btn-logout btn-sm" title="Quitar del corte" onclick="this.closest(\'.corte-cliente-card\').remove(); actualizarTotalFinalCorte(); persistirCortesEnSegundoPlano();"><i class="fa-solid fa-trash"></i></button>' +
-            '</div>' +
-            '<div class="corte-servicios-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;"></div>' +
-            '<div style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.14);">' +
-                '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">' +
-                    '<span style="font-size:0.8rem;font-weight:600;color:#cbd5e1;"><i class="fa-brands fa-whatsapp" style="color:#34d399;"></i> Resumen para WhatsApp</span>' +
-                    '<button type="button" class="btn btn-secondary btn-sm" onclick="copiarTextoWhatsApp(this)"><i class="fa-solid fa-copy"></i> Copiar mensaje</button>' +
-                '</div>' +
-                '<textarea class="corte-wa-texto" rows="4" readonly style="width:100%;padding:10px 12px;border-radius:10px;background:rgba(10,12,28,0.88);border:1px solid rgba(148,163,184,0.24);color:#e2e8f0;font-family:inherit;font-size:0.82rem;resize:vertical;"></textarea>' +
-            '</div>';
-        lista.appendChild(card);
-        renderServiciosDelClienteEnCorte(card, idInicial, prevMap, persistFlag);
+    function limpiarClienteActivoCorte() {
+        if (!clienteActivoId) return;
+        delete cortesPorCliente[clienteActivoId];
+        renderEditorClienteActivo();
+        renderResumenCortesTabla();
+        actualizarTotalFinalCorte();
+        const sel = document.getElementById('corte-active-select');
+        if (sel) sel.innerHTML = opcionesClientesHtml(clienteActivoId);
+        persistirCortesEnSegundoPlano();
     }
-    window.agregarTarjetaCorteCliente = agregarTarjetaCorteCliente;
+    window.limpiarClienteActivoCorte = limpiarClienteActivoCorte;
+
+    function quitarClienteDelCorte(cliId) {
+        delete cortesPorCliente[cliId];
+        if (clienteActivoId === cliId) renderEditorClienteActivo();
+        renderResumenCortesTabla();
+        actualizarTotalFinalCorte();
+        const sel = document.getElementById('corte-active-select');
+        if (sel) sel.innerHTML = opcionesClientesHtml(clienteActivoId);
+        persistirCortesEnSegundoPlano();
+    }
+    window.quitarClienteDelCorte = quitarClienteDelCorte;
+
+    function copiarTextoWhatsAppActivo(btnEl) {
+        if (!clienteActivoId) return;
+        const d = calcularDatosClienteCorte(clienteActivoId);
+        const texto = construirTextoWhatsAppPorDatos(d);
+        const ta = document.getElementById('corte-active-wa');
+        if (ta) ta.value = texto;
+        const confirmar = function () {
+            const orig = btnEl.innerHTML;
+            btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Copiado';
+            setTimeout(function () { btnEl.innerHTML = orig; }, 1600);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(texto).then(confirmar).catch(function () {
+                if (ta) { ta.select(); document.execCommand('copy'); }
+                confirmar();
+            });
+        } else if (ta) {
+            ta.select(); document.execCommand('copy'); confirmar();
+        }
+    }
+    window.copiarTextoWhatsAppActivo = copiarTextoWhatsAppActivo;
+
+    function enviarWhatsAppPorClienteId(cliId) {
+        const d = calcularDatosClienteCorte(cliId);
+        const texto = encodeURIComponent(construirTextoWhatsAppPorDatos(d));
+        let tel = d.telefono;
+        if (tel && tel.length === 10) tel = '52' + tel;
+        const url = tel ? ('https://wa.me/' + tel + '?text=' + texto) : ('https://wa.me/?text=' + texto);
+        window.open(url, '_blank', 'noopener,noreferrer');
+    }
+    window.enviarWhatsAppPorClienteId = enviarWhatsAppPorClienteId;
+
+    function enviarDirectoWhatsAppActivo() {
+        if (!clienteActivoId) return;
+        enviarWhatsAppPorClienteId(clienteActivoId);
+    }
+    window.enviarDirectoWhatsAppActivo = enviarDirectoWhatsAppActivo;
+
+    function descargarTicketPorClienteId(cliId) {
+        const d = calcularDatosClienteCorte(cliId);
+        const width = 420;
+        const baseHeight = 250 + (d.servicios.length * 28) + (d.estado_pago === 'anticipo' ? 44 : 0);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = Math.max(300, baseHeight);
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = '#111827';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(10, 10, width - 20, canvas.height - 20);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 20px Arial, sans-serif';
+        ctx.fillText('GESTORÍA YAZARETH', width / 2, 46);
+        ctx.font = '12px Arial, sans-serif';
+        ctx.fillStyle = '#475569';
+        ctx.fillText('COMPROBANTE DE TRÁMITES', width / 2, 66);
+        ctx.fillText(new Date().toLocaleString('es-MX'), width / 2, 84);
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(26, 98); ctx.lineTo(width - 26, 98); ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.fillText('Cliente: ' + d.cliente, 28, 124);
+
+        let y = 152;
+        ctx.font = '13px Arial, sans-serif';
+        if (!d.servicios.length) {
+            ctx.fillText('Sin servicios registrados', 28, y);
+            y += 24;
+        } else {
+            d.servicios.forEach(function (s) {
+                ctx.textAlign = 'left';
+                ctx.fillText(s.cantidad + ' x ' + s.nombre, 28, y);
+                ctx.textAlign = 'right';
+                ctx.fillText('$' + s.subtotal.toFixed(2), width - 28, y);
+                y += 26;
+            });
+        }
+
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.moveTo(26, y); ctx.lineTo(width - 26, y); ctx.stroke();
+        ctx.setLineDash([]);
+        y += 28;
+
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 17px Arial, sans-serif';
+        ctx.fillText('TOTAL:', 28, y);
+        ctx.textAlign = 'right';
+        ctx.fillText('$' + d.subtotal.toFixed(2), width - 28, y);
+        y += 26;
+
+        ctx.textAlign = 'left';
+        ctx.font = 'bold 13px Arial, sans-serif';
+        const labelEst = d.estado_pago === 'pagado' ? 'ESTADO: PAGADO' : (d.estado_pago === 'anticipo' ? 'ESTADO: ANTICIPO ($' + d.cobrado.toFixed(2) + ')' : 'ESTADO: PENDIENTE');
+        ctx.fillStyle = d.estado_pago === 'pagado' ? '#047857' : (d.estado_pago === 'anticipo' ? '#b45309' : '#b91c1c');
+        ctx.fillText(labelEst, 28, y);
+        if (d.estado_pago === 'anticipo') {
+            y += 22;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillText('RESTA POR LIQUIDAR: $' + d.por_cobrar.toFixed(2), 28, y);
+        }
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#64748b';
+        ctx.font = '11px Arial, sans-serif';
+        ctx.fillText('¡Gracias por su preferencia!', width / 2, canvas.height - 26);
+
+        const link = document.createElement('a');
+        link.href = canvas.toDataURL('image/png');
+        link.download = 'ticket_' + d.cliente.replace(/[^a-zA-Z0-9_-]/g, '_') + '.png';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+    window.descargarTicketPorClienteId = descargarTicketPorClienteId;
+
+    function descargarTicketActivoPNG() {
+        if (!clienteActivoId) return;
+        descargarTicketPorClienteId(clienteActivoId);
+    }
+    window.descargarTicketActivoPNG = descargarTicketActivoPNG;
 
     function seleccionarClienteEnCorte(cliId) {
         activarSeccion('tab-cortes', 'Cortes');
-        agregarTarjetaCorteCliente(cliId, {}, true);
+        clienteActivoId = cliId;
+        refrescarSelectsClientesCorte();
     }
     window.seleccionarClienteEnCorte = seleccionarClienteEnCorte;
 
-    function vaciarCortes() {
-        const lista = document.getElementById('cortes-clientes-lista');
-        if (lista) lista.innerHTML = '';
+    async function vaciarCortes() {
+        const ok = await mostrarConfirmacion(
+            '¿Deseas vaciar todos los clientes y servicios del corte actual?',
+            'Vaciar corte',
+            'Sí, vaciar',
+            'warning'
+        );
+        if (!ok) return;
+        cortesPorCliente = {};
         try { localStorage.removeItem(STORAGE_CORTES_KEY); } catch (err) {}
         fetch('/api/cortes_actuales', { method: 'DELETE' }).catch(function () {});
-        actualizarTotalFinalCorte();
-        agregarTarjetaCorteCliente('', {}, false);
+        refrescarSelectsClientesCorte();
     }
     window.vaciarCortes = vaciarCortes;
 
-    function descargarCortePDF() {
-        const zona = document.getElementById('tab-cortes');
-        if (!zona || typeof html2canvas === 'undefined' || !window.jspdf) return;
-        html2canvas(zona).then(function (canvas) {
-            const imgData = canvas.toDataURL('image/png');
-            const doc = new window.jspdf.jsPDF();
-            const imgProps = doc.getImageProperties(imgData);
-            const pdfWidth = doc.internal.pageSize.getWidth();
-            const pdfHeight = (imgProps.height * pdfWidth) / imgProps.width;
-            doc.addImage(imgData, 'PNG', 0, 10, pdfWidth, pdfHeight);
-            doc.save('corte_general_clientes.pdf');
+    function finalizarCortePDF() {
+        descargarCortePDF();
+    }
+    window.finalizarCortePDF = finalizarCortePDF;
+
+    async function cerrarYArchivarCorte() {
+        const items = obtenerItemsConServicios();
+        if (!items.length) {
+            await mostrarAviso('Agrega al menos un servicio con cantidad mayor a cero antes de archivar el corte.', 'warning', 'Corte vacío');
+            return;
+        }
+        const okArch = await mostrarConfirmacion(
+            '¿Cerrar y archivar este corte en el historial? Se conservará una copia para reimprimir y actualizar el Dashboard.',
+            'Archivar corte',
+            'Sí, archivar',
+            'info'
+        );
+        if (!okArch) return;
+        const resp = await fetch('/api/cortes_historial', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ items: items })
         });
+        if (resp.ok) {
+            const data = await resp.json();
+            cortesHistorialCache = data.cortes_historial || cortesHistorialCache;
+            renderCortesHistorial();
+            const okVaciar = await mostrarConfirmacion(
+                'El corte se archivó correctamente. ¿Deseas vaciar el corte actual para iniciar uno nuevo?',
+                'Corte archivado',
+                'Sí, vaciar corte',
+                'success'
+            );
+            if (okVaciar) {
+                cortesPorCliente = {};
+                try { localStorage.removeItem(STORAGE_CORTES_KEY); } catch (err) {}
+                fetch('/api/cortes_actuales', { method: 'DELETE' }).catch(function () {});
+                refrescarSelectsClientesCorte();
+            }
+        } else {
+            await mostrarAviso('No se pudo archivar el corte en el historial.', 'error', 'Error al archivar');
+        }
+    }
+    window.cerrarYArchivarCorte = cerrarYArchivarCorte;
+
+    function renderCortesHistorial() {
+        const tbody = document.getElementById('cortes-historial-body');
+        if (!tbody) return;
+        if (!Array.isArray(cortesHistorialCache) || !cortesHistorialCache.length) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;">Aún no hay cortes cerrados.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = cortesHistorialCache.map(function (c, idx) {
+            return '<tr>' +
+                '<td>' + escapeHtml(c.fecha || '') + '</td>' +
+                '<td>' + escapeHtml(c.usuario || '') + '</td>' +
+                '<td>' + (c.clientes_count || 0) + '</td>' +
+                '<td style="color:#6ee7b7;font-weight:700;">$' + Number(c.total_cobrado || 0).toFixed(2) + '</td>' +
+                '<td style="color:#fcd34d;font-weight:700;">$' + Number(c.total_por_cobrar || 0).toFixed(2) + '</td>' +
+                '<td style="color:#67e8f9;font-weight:700;">$' + Number(c.total_final || 0).toFixed(2) + '</td>' +
+                '<td style="white-space:nowrap;">' +
+                    '<button type="button" class="btn btn-secondary btn-sm" title="Reimprimir PDF" onclick="reimprimirCorteArchivado(' + idx + ')"><i class="fa-solid fa-print"></i></button> ' +
+                    '<button type="button" class="btn btn-logout btn-sm" title="Eliminar" onclick="eliminarCorteArchivado(\'' + escapeAttr(c.id) + '\')"><i class="fa-solid fa-trash"></i></button>' +
+                '</td>' +
+                '</tr>';
+        }).join('');
+    }
+
+    function reimprimirCorteArchivado(idx) {
+        const c = cortesHistorialCache[idx];
+        if (!c || !window.jspdf) return;
+        const doc = new window.jspdf.jsPDF();
+        doc.setFontSize(16);
+        doc.text('GESTORÍA YAZARETH - CORTE ARCHIVADO', 14, 18);
+        doc.setFontSize(10);
+        doc.text('Fecha: ' + (c.fecha || '') + '   |   Usuario: ' + (c.usuario || ''), 14, 26);
+        doc.text('Cobrado: $' + Number(c.total_cobrado || 0).toFixed(2) + '   |   Por cobrar: $' + Number(c.total_por_cobrar || 0).toFixed(2) + '   |   Total: $' + Number(c.total_final || 0).toFixed(2), 14, 33);
+        let y = 44;
+        (c.items || []).forEach(function (it) {
+            if (y > 272) { doc.addPage(); y = 18; }
+            doc.setFont(undefined, 'bold');
+            doc.text(it.cliente + ' — $' + Number(it.subtotal || 0).toFixed(2) + ' (' + String(it.estado_pago || 'pendiente').toUpperCase() + ')', 14, y);
+            y += 6;
+            doc.setFont(undefined, 'normal');
+            (it.servicios || []).forEach(function (s) {
+                doc.text('   • ' + s.cantidad + ' x ' + s.nombre + ' = $' + Number(s.subtotal || 0).toFixed(2), 14, y);
+                y += 5;
+            });
+            y += 4;
+        });
+        doc.save('corte_' + String(c.fecha_iso || 'archivado') + '.pdf');
+    }
+    window.reimprimirCorteArchivado = reimprimirCorteArchivado;
+
+    async function eliminarCorteArchivado(corteId) {
+        const ok = await mostrarConfirmacion(
+            '¿Seguro que deseas eliminar este corte del historial?',
+            'Eliminar corte archivado',
+            'Sí, eliminar',
+            'error'
+        );
+        if (!ok) return;
+        const resp = await fetch('/api/cortes_historial/' + encodeURIComponent(corteId), { method: 'DELETE' });
+        if (resp.ok) {
+            const data = await resp.json();
+            cortesHistorialCache = data.cortes_historial || [];
+            renderCortesHistorial();
+        }
+    }
+    window.eliminarCorteArchivado = eliminarCorteArchivado;
+
+    function descargarCortePDF() {
+        const items = obtenerItemsConServicios();
+        if (!items.length || !window.jspdf) {
+            mostrarAviso('No hay clientes con servicios registrados en el corte actual.', 'warning', 'Corte vacío');
+            return;
+        }
+        const doc = new window.jspdf.jsPDF();
+        let totCob = 0, totPen = 0, totFin = 0;
+        items.forEach(function (it) { totCob += it.cobrado; totPen += it.por_cobrar; totFin += it.subtotal; });
+        doc.setFontSize(16);
+        doc.text('GESTORÍA YAZARETH - CORTE GENERAL', 14, 18);
+        doc.setFontSize(10);
+        doc.text('Fecha: ' + new Date().toLocaleString('es-MX'), 14, 26);
+        doc.text('Cobrado: $' + totCob.toFixed(2) + '   |   Por cobrar: $' + totPen.toFixed(2) + '   |   Total final: $' + totFin.toFixed(2), 14, 33);
+        let y = 44;
+        items.forEach(function (it) {
+            if (y > 272) { doc.addPage(); y = 18; }
+            doc.setFont(undefined, 'bold');
+            doc.text(it.cliente + ' — $' + it.subtotal.toFixed(2) + ' (' + it.estado_pago.toUpperCase() + ')', 14, y);
+            y += 6;
+            doc.setFont(undefined, 'normal');
+            it.servicios.forEach(function (s) {
+                doc.text('   • ' + s.cantidad + ' x ' + s.nombre + ' = $' + s.subtotal.toFixed(2), 14, y);
+                y += 5;
+            });
+            y += 4;
+        });
+        doc.save('corte_general_clientes.pdf');
     }
     window.descargarCortePDF = descargarCortePDF;
 
     function inicializarCortesPersistentes() {
-        const guardados = leerCortesGuardadosLocal();
-        if (Array.isArray(guardados) && guardados.length > 0) {
-            guardados.forEach(function (item) {
-                agregarTarjetaCorteCliente(item.cliId || '', item.cantidades || {}, false);
-            });
-        } else {
-            agregarTarjetaCorteCliente('', {}, false);
-        }
+        cargarEstadoCortesEnMemoria();
+        clienteActivoId = clientesCache[0] ? clientesCache[0].id : '';
+        refrescarSelectsClientesCorte();
     }
 
-    agregarServicioAlClienteForm('', '');
-    renderClientes();
+    // =====================================================
+    // DASHBOARD ADMIN (KPIs + GRÁFICAS CHART.JS)
+    // =====================================================
+    async function cargarDashboard() {
+        if (!IS_ADMIN) return;
+        try {
+            const resp = await fetch('/api/dashboard');
+            if (!resp.ok) return;
+            const d = await resp.json();
+
+            const elHoy = document.getElementById('kpi-cobrado-hoy');
+            const elMes = document.getElementById('kpi-cobrado-mes');
+            const elPor = document.getElementById('kpi-por-cobrar');
+            const elPdfsHoy = document.getElementById('kpi-pdfs-hoy');
+            const elPdfsMes = document.getElementById('kpi-pdfs-mes');
+            if (elHoy) elHoy.textContent = '$' + Number(d.cobrado_hoy || 0).toFixed(2);
+            if (elMes) elMes.textContent = '$' + Number(d.cobrado_mes || 0).toFixed(2);
+            if (elPor) elPor.textContent = '$' + Number(d.por_cobrar_actual || 0).toFixed(2);
+            if (elPdfsHoy) elPdfsHoy.textContent = String(d.pdfs_hoy || 0);
+            if (elPdfsMes) elPdfsMes.textContent = String(d.pdfs_mes || 0) + ' en el mes (' + String(d.pdfs_total || 0) + ' total)';
+
+            const tbodyCli = document.getElementById('dash-clientes-body');
+            if (tbodyCli) {
+                const topCli = d.clientes_top || [];
+                if (!topCli.length) {
+                    tbodyCli.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#94a3b8;">Aún no hay cortes cerrados.</td></tr>';
+                } else {
+                    tbodyCli.innerHTML = topCli.map(function (c) {
+                        return '<tr><td><strong>' + escapeHtml(c.nombre) + '</strong></td><td>' + c.operaciones + '</td><td style="color:#67e8f9;font-weight:700;">$' + Number(c.total || 0).toFixed(2) + '</td></tr>';
+                    }).join('');
+                }
+            }
+
+            if (typeof Chart !== 'undefined') {
+                const empData = d.pdfs_por_empleado || [];
+                const cEmp = document.getElementById('chart-empleados');
+                if (cEmp) {
+                    if (chartEmpleados) chartEmpleados.destroy();
+                    chartEmpleados = new Chart(cEmp, {
+                        type: 'bar',
+                        data: {
+                            labels: empData.length ? empData.map(function (e) { return e.usuario; }) : ['Sin datos'],
+                            datasets: [{
+                                label: 'PDFs procesados',
+                                data: empData.length ? empData.map(function (e) { return e.cantidad; }) : [0],
+                                backgroundColor: 'rgba(139, 92, 246, 0.72)',
+                                borderColor: '#22d3ee',
+                                borderWidth: 1.5,
+                                borderRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false } },
+                            scales: {
+                                x: { ticks: { color: '#cbd5e1' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                                y: { beginAtZero: true, ticks: { color: '#cbd5e1', precision: 0 }, grid: { color: 'rgba(148,163,184,0.1)' } }
+                            }
+                        }
+                    });
+                }
+
+                const srvData = d.servicios_top || [];
+                const cSrv = document.getElementById('chart-servicios');
+                if (cSrv) {
+                    if (chartServicios) chartServicios.destroy();
+                    chartServicios = new Chart(cSrv, {
+                        type: 'doughnut',
+                        data: {
+                            labels: srvData.length ? srvData.map(function (s) { return s.nombre; }) : ['Sin datos'],
+                            datasets: [{
+                                data: srvData.length ? srvData.map(function (s) { return s.total; }) : [1],
+                                backgroundColor: ['#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#6366f1', '#14b8a6', '#f97316'],
+                                borderColor: '#0f0c20',
+                                borderWidth: 2
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 12 } } }
+                        }
+                    });
+                }
+            }
+        } catch (err) {}
+    }
+    window.cargarDashboard = cargarDashboard;
+
+    // =====================================================
+    // USUARIOS (EDITAR / CANCELAR)
+    // =====================================================
     function editarUsuario(username, role) {
         const formUsr = document.getElementById('usuario-form');
         const origInput = document.getElementById('usr-original');
@@ -1183,11 +2229,7 @@
         formUsr.action = "{{ url_for('crear_usuario') }}";
         if (origInput) origInput.value = '';
         if (nameInput) nameInput.value = '';
-        if (pwInput) {
-            pwInput.value = '';
-            pwInput.required = true;
-            pwInput.placeholder = 'Contraseña segura';
-        }
+        if (pwInput) { pwInput.value = ''; pwInput.required = true; pwInput.placeholder = 'Contraseña segura'; }
         if (pwHint) pwHint.textContent = '';
         if (rolSelect) rolSelect.value = 'empleado';
         if (titleEl) titleEl.innerHTML = '<i class="fa-solid fa-user-plus"></i> Crear nuevo usuario';
@@ -1196,7 +2238,15 @@
     }
     window.cancelarEdicionUsuario = cancelarEdicionUsuario;
 
-    inicializarCortesPersistentes();
+    // Inicialización global
+    poblarFiltroEmpleadosHistorial();
+    filtrarHistorial();
+    if (IS_ADMIN) {
+        agregarServicioAlClienteForm('', '');
+        renderClientes();
+        inicializarCortesPersistentes();
+        renderCortesHistorial();
+    }
 })();
 </script>
 </body>
