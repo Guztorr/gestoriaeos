@@ -849,7 +849,7 @@ def generar_folio_pdf(mediabox):
 
 @app.before_request
 def require_login():
-    if request.endpoint not in ('login', 'static') and not session.get('authenticated'):
+    if request.endpoint not in ('login', 'static', 'manifest_json', 'service_worker', 'offline_page', 'api_bot_procesar_pdf') and not session.get('authenticated'):
         return redirect(url_for('login'))
 
 
@@ -1519,6 +1519,163 @@ def api_db_status():
     return jsonify({
         "engine": "supabase_postgres" if USE_SUPABASE else "local_json",
         "database_url_configured": bool(DATABASE_URL)
+    })
+
+
+
+@app.route('/manifest.json')
+def manifest_json():
+    return send_file(
+        os.path.join(app.static_folder, 'manifest.json'),
+        mimetype='application/manifest+json'
+    )
+
+
+@app.route('/sw.js')
+def service_worker():
+    resp = send_file(
+        os.path.join(app.static_folder, 'sw.js'),
+        mimetype='application/javascript'
+    )
+    resp.headers['Service-Worker-Allowed'] = '/'
+    resp.headers['Cache-Control'] = 'no-cache'
+    return resp
+
+
+@app.route('/offline')
+def offline_page():
+    return render_template('offline.html')
+
+
+
+@app.route('/api/bot/procesar_pdf', methods=['POST'])
+def api_bot_procesar_pdf():
+    bot_key_expected = (os.environ.get('BOT_API_KEY') or '').strip()
+    bot_key_received = (request.headers.get('X-Bot-Key') or '').strip()
+    if not bot_key_expected or bot_key_received != bot_key_expected:
+        return jsonify({"error": "Llave del bot inválida o no configurada."}), 403
+
+    original_file = request.files.get('file')
+    if not original_file or not original_file.filename:
+        return jsonify({"error": "No se recibió ningún archivo PDF."}), 400
+
+    agregar_reverso = (request.form.get('reverso') or 'no').strip().lower() == 'si'
+    agregar_folio = (request.form.get('folio') or 'no').strip().lower() == 'si'
+    tipo_manual = (request.form.get('tipo_manual') or 'auto').strip().lower()
+    estado_manual = (request.form.get('estado_manual') or 'AUTO').strip().upper()
+    solicitante = (request.form.get('usuario') or 'whatsapp-bot').strip()
+
+    try:
+        raw_pdf_bytes = original_file.read()
+        original_pdf_reader = PdfReader(io.BytesIO(raw_pdf_bytes))
+    except Exception as exc:
+        return jsonify({"error": f"No se pudo leer el PDF: {exc}"}), 400
+
+    if not original_pdf_reader.pages:
+        return jsonify({"error": "El PDF no contiene páginas."}), 400
+
+    writer = PdfWriter()
+    first_page = convert_to_pageobject(original_pdf_reader.pages[0])
+    texto_pagina = first_page.extract_text() or ""
+    warnings = []
+
+    if len(texto_pagina.strip()) < 20:
+        texto_ocr = intentar_ocr_pdf(raw_pdf_bytes)
+        if len(texto_ocr.strip()) >= 20:
+            texto_pagina = texto_ocr
+            warnings.append("Texto extraído con OCR; verifica el tipo y estado.")
+        else:
+            warnings.append("PDF escaneado sin texto seleccionable.")
+
+    if tipo_manual in ('nacimiento', 'matrimonio', 'defuncion', 'divorcio'):
+        tipo_doc = tipo_manual
+    else:
+        tipo_doc = detectar_tipo_documento(texto_pagina)
+
+    estado_detectado = None
+    if agregar_reverso:
+        if estado_manual != 'AUTO' and estado_manual in ESTADOS_LISTA:
+            estado_detectado = estado_manual
+        else:
+            estado_detectado = detectar_estado(first_page)
+
+    curp_estricta = _extraer_curp_limpia(texto_pagina)
+    curp_qr = curp_estricta or extraer_curp(texto_pagina)
+    cadena_digital = extraer_cadena_digital(texto_pagina)
+
+    if tipo_doc == 'defuncion' and os.path.exists(resource_path('pdfs/MARCO DEFUNCION ORIGINAL.pdf')):
+        marco_file = 'pdfs/MARCO DEFUNCION ORIGINAL.pdf'
+    elif tipo_doc == 'matrimonio' and os.path.exists(resource_path('pdfs/MARCO MATRIMONIO ORIGINAL.pdf')):
+        marco_file = 'pdfs/MARCO MATRIMONIO ORIGINAL.pdf'
+    elif tipo_doc == 'divorcio' and os.path.exists(resource_path('pdfs/MARCO DIVORCIO ORIGINAL.pdf')):
+        marco_file = 'pdfs/MARCO DIVORCIO ORIGINAL.pdf'
+    else:
+        marco_file = 'pdfs/MARCO NACIMIENTO ORIGINAL.pdf'
+
+    with open(resource_path(marco_file), 'rb') as f:
+        base_overlay = PdfReader(io.BytesIO(f.read())).pages[0]
+    base_overlay.mediabox = first_page.mediabox
+    base_copy = PageObject.create_blank_page(
+        width=first_page.mediabox.width,
+        height=first_page.mediabox.height
+    )
+    base_copy.merge_page(base_overlay)
+    base_copy.merge_page(first_page)
+
+    folio_num = None
+    if agregar_folio:
+        folio_overlay, folio_num = generar_folio_pdf(base_copy.mediabox)
+        base_copy.merge_page(folio_overlay)
+
+    writer.add_page(base_copy)
+    for i in range(1, len(original_pdf_reader.pages)):
+        writer.add_page(original_pdf_reader.pages[i])
+
+    reverso_aplicado = None
+    if agregar_reverso:
+        if estado_detectado:
+            reverso_path = resource_path(f'pdfs/reversos/{estado_detectado}.pdf')
+            if os.path.exists(reverso_path):
+                with open(reverso_path, 'rb') as f:
+                    reverso_page = PdfReader(io.BytesIO(f.read())).pages[0]
+                reverso_page.mediabox = base_copy.mediabox
+                if curp_qr:
+                    qr_overlay = generar_qr_con_texto(curp_qr, base_copy.mediabox)
+                    reverso_page.merge_page(qr_overlay)
+                else:
+                    warnings.append("Sin CURP: no se agregó QR en el reverso.")
+                writer.add_page(reverso_page)
+                reverso_aplicado = estado_detectado
+            else:
+                warnings.append(f"No se encontró el reverso de {estado_detectado}.")
+        else:
+            warnings.append("No se detectó el estado para agregar reverso.")
+
+    output_pdf = io.BytesIO()
+    writer.write(output_pdf)
+    output_pdf.seek(0)
+
+    nombre_salida, _ = construir_nombre_descarga(original_file.filename, texto_pagina, tipo_doc)
+    abreviatura = obtener_abreviatura_acta(tipo_doc)
+
+    append_history({
+        "fecha": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "usuario": solicitante,
+        "filename": nombre_salida,
+        "tipo": abreviatura,
+        "estado": reverso_aplicado or "—",
+        "identificador": curp_estricta or cadena_digital or original_file.filename,
+        "folio": folio_num or "—"
+    })
+
+    b64_data = base64.b64encode(output_pdf.read()).decode('ascii')
+    return jsonify({
+        "filename": nombre_salida,
+        "data_b64": b64_data,
+        "tipo": abreviatura,
+        "estado": reverso_aplicado or "—",
+        "folio": folio_num or "—",
+        "warnings": warnings
     })
 
 
